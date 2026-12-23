@@ -28,11 +28,29 @@ OverviewPage {
     readonly property real referenceVoltage: 48
     readonly property var energy: Fmt.energyTotals(guardOnline ? batteryRows : [], referenceVoltage)
     readonly property var sharedLimits: Fmt.commonLimits(batteryRows)
-    readonly property bool flowRunning: active && visible &&
+    readonly property bool flowRunning: active && visible && detailKind === "" &&
         (Fmt.flowActive(gridPower) || Fmt.flowActive(loadPower) || Fmt.flowActive(pvPower) ||
          Fmt.flowActive(firstBattery ? firstBattery.livePower : null) ||
          Fmt.flowActive(secondBattery ? secondBattery.livePower : null))
     property var batteryRows: []
+    property string detailKind: ""
+    property string selectedBatteryUid: ""
+    readonly property var selectedBattery: {
+        for (var i = 0; i < batteryRows.length; i++)
+            if (batteryRows[i] && batteryRows[i].entryUid === selectedBatteryUid)
+                return batteryRows[i]
+        return null
+    }
+    function openBattery(b) {
+        if (!b) return
+        selectedBatteryUid = b.entryUid
+        detailKind = "battery"
+    }
+    function closeDetail() {
+        detailKind = ""
+        selectedBatteryUid = ""
+    }
+    onActiveChanged: if (!active) closeDetail()
     property int batteryPage: 0
     readonly property int pageCount: Math.max(1, Math.ceil(batteryRows.length / 2))
     readonly property var firstBattery: batteryRows.length > batteryPage * 2 ? batteryRows[batteryPage * 2] : null
@@ -115,7 +133,7 @@ OverviewPage {
     Timer {
         interval: 8000
         repeat: true
-        running: root.active && root.visible && root.pageCount > 1
+        running: root.active && root.visible && root.detailKind === "" && root.pageCount > 1
         onTriggered: root.batteryPage = (root.batteryPage + 1) % root.pageCount
     }
     Timer {
@@ -160,13 +178,17 @@ OverviewPage {
         scale: Math.min(root.width / width, root.height / height)
         transformOrigin: Item.Center
 
+        Item {
+            id: dashboard
+            anchors.fill: parent
+            visible: root.detailKind === ""
         Row {
             x: 6; y: 6; width: 468; height: 51; spacing: 6
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"
                 caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
-                reading: Fmt.format(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
+                reading: Fmt.grouped(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
                 detail: "L1 " + Fmt.format(Fmt.number(root.sys.grid.powerL1), 0, "") +
                         "  L2 " + Fmt.format(Fmt.number(root.sys.grid.powerL2), 0, "") +
                         "  L3 " + Fmt.format(Fmt.number(root.sys.grid.powerL3), 0, "") + " W"
@@ -174,14 +196,16 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "house"; caption: "VERBRAUCH"
-                reading: Fmt.format(root.loadPower, 0, "W")
+                reading: Fmt.grouped(root.loadPower, 0, "W")
                 detail: "AC-in " + Fmt.format(Fmt.number(root.sys.acInLoad.power), 0, "") +
                         " · AC-out " + Fmt.format(Fmt.number(root.sys.acOutLoad.power), 0, "") + " W"
             }
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "solar"; caption: "PV-ERZEUGUNG"
-                reading: Fmt.format(root.pvPower, 0, "W")
+                clickable: true
+                onActivated: root.detailKind = "solar"
+                reading: Fmt.grouped(root.pvPower, 0, "W")
                 detail: "DC " + Fmt.format(root.dcPvPower, 0, "") + " · AC " +
                         Fmt.format(root.acPvPower, 0, "") + " W"
             }
@@ -238,18 +262,20 @@ OverviewPage {
             CustomOverviewBattery {
                 width: (parent.width - 6) / 2; height: parent.height
                 battery: root.firstBattery
+                onDetailsRequested: root.openBattery(root.firstBattery)
                 bridgeOnline: root.guardOnline
                 accent: "#63b5ed"
-                animate: root.active && root.visible
+                animate: root.active && root.visible && root.detailKind === ""
                 individualLimits: root.sharedLimits === null
                 referenceVoltage: root.referenceVoltage
             }
             CustomOverviewBattery {
                 width: (parent.width - 6) / 2; height: parent.height
                 battery: root.secondBattery
+                onDetailsRequested: root.openBattery(root.secondBattery)
                 bridgeOnline: root.guardOnline
                 accent: "#63b5ed"
-                animate: root.active && root.visible
+                animate: root.active && root.visible && root.detailKind === ""
                 individualLimits: root.sharedLimits === null
                 referenceVoltage: root.referenceVoltage
             }
@@ -273,7 +299,7 @@ OverviewPage {
                 x: 8; y: 9; width: 25; height: 25; radius: 12.5
                 color: "transparent"; border.width: 1; border.color: guardCard.signalColor
                 SequentialAnimation on opacity {
-                    running: root.active && root.visible && root.guardOnline && root.guardActive === 1
+                    running: root.active && root.visible && root.detailKind === "" && root.guardOnline && root.guardActive === 1
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.6; duration: 900 }
                     NumberAnimation { to: 1; duration: 900 }
@@ -334,7 +360,7 @@ OverviewPage {
         }
 
         Rectangle {
-            x: 253; y: 249; width: 211; height: 3; radius: 2; color: "#354655"
+            x: 253; y: 249; width: 211; height: 4; radius: 2; color: "#354655"
             Rectangle {
                 width: root.systemSoc === null ? 0 : parent.width * root.systemSoc / 100
                 height: parent.height; radius: 2; color: "#63b5ed"
@@ -357,6 +383,30 @@ OverviewPage {
             horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
             font.pixelSize: 9; color: "#91a6b8"; text: root.clockText
             elide: Text.ElideRight
+        }
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: root.detailKind !== ""
+            visible: active
+            sourceComponent: root.detailKind === "battery" ? batteryDetails : solarDetails
+        }
+        Component {
+            id: batteryDetails
+            CustomOverviewBatteryDetail {
+                battery: root.selectedBattery
+                bridgeOnline: root.guardOnline
+                onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: solarDetails
+            CustomOverviewSolarDetail {
+                pvPower: root.pvPower
+                acPower: root.acPvPower
+                onDismissed: root.closeDetail()
+            }
         }
     }
 }

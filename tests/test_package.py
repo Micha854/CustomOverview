@@ -52,6 +52,23 @@ class PackageTests(unittest.TestCase):
         self.assertTrue(os.stat(ROOT / "setup").st_mode & 0o111)
         subprocess.run(["bash", "-n", str(ROOT / "setup")], check=True)
 
+    def test_detail_files(self):
+        ui = FS / "VersionIndependent"
+        overview = (ui / "OverviewCustom.qml").read_text()
+        solar = (ui / "CustomOverviewSolarDetail.qml").read_text()
+        source = (ui / "CustomOverviewSolarSource.qml").read_text()
+        battery = (ui / "CustomOverviewBatteryDetail.qml").read_text()
+        self.assertIn("onDetailsRequested", overview)
+        self.assertIn("onActivated", overview)
+        self.assertIn("model: DBusServices", solar)
+        self.assertIn("solarcharger", solar)
+        self.assertNotIn("ttyUSB", solar + source)
+        for day in range(7):
+            self.assertIn(f"/History/Daily/{day}/Yield", source)
+        self.assertIn("/Voltages/Cell", battery)
+        self.assertIn("Keine Einzelzellspannungen verfügbar", battery)
+        self.assertIn('detailKind === ""', overview)
+
     def test_read_only(self):
         for file in (FS / "VersionIndependent").glob("*"):
             content = file.read_text()

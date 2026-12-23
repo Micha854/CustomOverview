@@ -3,3 +3,8 @@
 /opt/victronenergy/gui/qml/CustomOverviewBatterySource.qml
 /opt/victronenergy/gui/qml/CustomOverviewPower.qml
 /opt/victronenergy/gui/qml/CustomOverviewFormat.js
+/opt/victronenergy/gui/qml/CustomOverviewBatteryDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewSolarDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewSolarSource.qml
+/opt/victronenergy/gui/qml/CustomOverviewDetailHeader.qml
+/opt/victronenergy/gui/qml/CustomOverviewMetric.qml

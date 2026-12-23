@@ -1,4 +1,49 @@
-# CustomOverview v0.4
+# CustomOverview v0.5
+
+## Neu in v0.5 – Interaktive Details
+
+- Alle realen Speicherkarten sind antippbar. Die Detailseite zeigt SOC,
+  Leistung, Spannung, Temperatur, Zellspannungsdifferenz, Modulzahl,
+  gemeldete Einzelzellen sowie BatteryGuard-Grenzen, BMS-Freigaben und
+  Stromlimits. Bei fehlenden Einzelzellspannungen (z. B. Pylontech CAN)
+  werden nur die tatsächlich gelieferten Min-/Max-Werte angezeigt.
+- Die PV-Karte öffnet eine animierte 7-Tage-Ansicht (heute plus sechs
+  zurückliegende Reglertage). Heute, gestern und die Summe stehen oberhalb
+  des Diagramms. Einen Balken antippen, um den Ertrag auf die erkannten
+  Laderegler aufzuteilen. Bei mehr als zwei Reglern kann die Aufteilung
+  durchgeblättert werden.
+- Solarladeregler werden dynamisch über DBusServices erkannt, ohne feste
+  USB-Nummern oder Gerätenamen. Die Erträge stammen direkt aus
+  `/History/Daily/<Tag>/Yield` der MPPTs, in kWh. Kein eigener Logger,
+  keine VRM-API und keine zusätzliche Aufzeichnung erforderlich.
+- Nur die Historie der aktuell erkannten MPPTs wird summiert; eine
+  nicht erkannte oder abgezogene Quelle kann deshalb fehlen. Bestehende
+  AC-PV-Erzeugung ist weiterhin in der Live-Leistung enthalten, nicht
+  in der MPPT-Historie. Die Tage folgen der Historie der Laderegler,
+  nicht einem vom GX nachträglich berechneten Kalendertag.
+- Ungültige bzw. fehlende Tage sind „–“; gültige 0 kWh bleiben 0.
+  Unvollständige Summen sind mit * bzw. „Teilsumme“ gekennzeichnet.
+  Der Umfang der gelieferten Historie ist modell-/firmwareabhängig.
+- Der lokale Zurück-Pfeil schließt jede Detailansicht; die übrigen
+  Venus-Übersichtsseiten bleiben unberührt. Kartenwechsel und Animationen
+  der Übersicht pausieren bei geöffneten Details.
+- Tausendertrennzeichen bei Leistungswerten und konfigurierten
+  Schutz-/Freigabe-SOC-Markierungen am Ring.
+
+Zum Prüfen, ob ein Laderegler seine Tageshistorie liefert:
+
+```sh
+for s in $(dbus -y | grep '^com\.victronenergy\.solarcharger\.'); do
+    echo "$s"
+    for d in 0 1 2 3 4 5 6; do
+        echo "Reglertag $d"
+        dbus -y "$s" "/History/Daily/$d/Yield" GetValue
+    done
+done
+```
+
+Der Befehl liest nur Werte; ein nicht verfügbarer Pfad ist kein
+Schreib- oder Konfigurationsfehler.
 
 ## Änderungen v0.4
 Dezente Symbole, Status-Pills, Ladeimpuls im SOC-Ring, Warnakzent und Fortschrittsbalken in der Gesamtspeicher-Kachel. Detailansichten sind noch nicht enthalten. QML-Laufzeittest auf dem Zielgerät erforderlich.
@@ -49,15 +94,15 @@ bekannten realen Systeme, nicht unbekannte oder unregistrierte Geräte.
 Beispiel: zwei Speicher zu 200 Ah, 24 % und 56,7 %:
 19,2 kWh nominal und rund 7,75 kWh geschätzt.
 
-## Update von v0.2
+## Update von v0.4
 
 Inhalt des ZIP in das bestehende Repository übernehmen. Danach:
 
 ```sh
 git add -A
 git update-index --chmod=+x setup
-git commit -m "v0.4 Modern Energy"
-git tag -a v0.4 -m "Modern Energy - größere SOC-Ringe und Gesamtspeicher"
+git commit -m "v0.5 Battery and Solar Details"
+git tag -a v0.5 -m "Battery and Solar Details"
 git push origin main --follow-tags
 ```
 
@@ -123,8 +168,8 @@ Entpacke das ZIP und führe im Ordner CustomOverview aus:
 git init -b main
 git add .
 git update-index --chmod=+x setup
-git commit -m "Initial release CustomOverview v0.4"
-git tag -a v0.4 -m "Modern Energy"
+git commit -m "Initial release CustomOverview v0.5"
+git tag -a v0.5 -m "Battery and Solar Details"
 git remote add origin https://github.com/Micha854/CustomOverview.git
 git push -u origin main --follow-tags
 ```
@@ -223,5 +268,5 @@ node tests/test_format.js
 
 Die realen Venus-OS-QML-Komponenten, die Touch-Navigation und die
 SetupHelper-Installation wurden nicht auf einem echten GX-Gerät ausgeführt.
-Dies ist die erste Testversion. Bitte nach Installation auf echtes
+Dies ist eine erweiterte Testversion. Bitte nach Installation auf echtes
 Rendering, Datendarstellung und unveränderte Standardübersichten prüfen.

@@ -5,6 +5,9 @@ import "CustomOverviewFormat.js" as Fmt
 Rectangle {
     id: card
     property var battery: null
+    signal detailsRequested()
+    readonly property var guardMin: battery && battery.monitored ? battery.minimum : null
+    readonly property var guardResume: battery && battery.monitored ? battery.resume : null
     property bool bridgeOnline: false
     property bool animate: false
     property bool individualLimits: false
@@ -40,19 +43,26 @@ Rectangle {
     VBusItem { id: cellMax; bind: card.field("/System/MaxCellVoltage") }
 
     Text {
-        x: 10; y: 4; width: parent.width - 80; height: 17
+        x: 10; y: 4; width: parent.width - 91; height: 17
         text: card.battery ? Fmt.shortBatteryName(card.battery.label, card.battery.productName) : "Kein Speicher erkannt"
         font.pixelSize: 12; font.weight: Font.DemiBold
         color: "#e5edf5"; elide: Text.ElideRight
     }
     Text {
-        x: parent.width - 72; y: 5; width: 62; height: 15
+        x: parent.width - 79; y: 5; width: 58; height: 15
         horizontalAlignment: Text.AlignRight
         text: card.energy === null ? Fmt.format(card.cap, 0, "Ah") : Fmt.format(card.energy, 1, "kWh")
         font.pixelSize: 10; color: "#91a6b8"
         elide: Text.ElideRight
     }
 
+    Text {
+        anchors.right: parent.right; anchors.rightMargin: 5
+        y: 3; width: 11; height: 18
+        text: card.battery ? "›" : ""
+        color: "#91a6b8"; font.pixelSize: 16
+        horizontalAlignment: Text.AlignHCenter
+    }
     Rectangle {
         x: 4; y: 8; width: 3; height: 8; radius: 1.5; color: card.ringColor
     }
@@ -81,6 +91,20 @@ Rectangle {
                             -Math.PI / 2 + Math.PI * 2 * Math.min(100, card.displayedSoc) / 100, false)
                     ctx.stroke()
                 }
+                // Independent configured SOC markers (not BMS trip limits).
+                if (card.online) {
+                    var marks = [card.guardMin, card.guardResume]
+                    for (var i = 0; i < marks.length; i++) {
+                        if (!Fmt.validSoc(marks[i])) continue
+                        var a = marks[i] * Math.PI*2/100 - Math.PI/2
+                        ctx.strokeStyle = i === 0 ? "#e4ae65" : "#b9d1e2"
+                        ctx.lineWidth = 1.5
+                        ctx.beginPath()
+                        ctx.moveTo(42+31*Math.cos(a),42+31*Math.sin(a))
+                        ctx.lineTo(42+41*Math.cos(a),42+41*Math.sin(a))
+                        ctx.stroke()
+                    }
+                }
             }
             onAvailableChanged: if (available) requestPaint()
             Connections {
@@ -88,6 +112,9 @@ Rectangle {
                 function onDisplayedSocChanged() { ring.requestPaint() }
                 function onChargeChanged() { ring.requestPaint() }
                 function onRingColorChanged() { ring.requestPaint() }
+                function onGuardMinChanged() { ring.requestPaint() }
+                function onGuardResumeChanged() { ring.requestPaint() }
+                function onOnlineChanged() { ring.requestPaint() }
                 function onAnimateChanged() { if (card.animate) ring.requestPaint() }
             }
         }
@@ -119,7 +146,7 @@ Rectangle {
         x: 108; y: 24; width: parent.width - 118; height: 29
         color: "#f1f5f9"; font.pixelSize: 21; font.weight: Font.DemiBold
         fontSizeMode: Text.Fit; minimumPixelSize: 13
-        text: Fmt.signed(card.watts, 0, "W")
+        text: Fmt.grouped(card.watts, 0, "W", true)
     }
     Rectangle {
         x: 108; y: 52; width: parent.width - 118; height: 15; radius: 7
@@ -170,5 +197,11 @@ Rectangle {
         color: "#a5b7c8"; font.pixelSize: 10
         text: Fmt.format(card.online ? Fmt.number(temperature) : null, 1, "°C")
         elide: Text.ElideRight
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: !!card.battery
+        preventStealing: false
+        onClicked: card.detailsRequested()
     }
 }

@@ -100,3 +100,51 @@ function flowStep(watts) {
     if (!flowActive(watts)) return 0
     return 0.021 + 0.039 * Math.min(Math.abs(watts) / 3000, 1)
 }
+
+// German thousands/decimal separator. Preserve the existing unknown marker.
+function grouped(value, decimals, unit, plus) {
+    if (typeof value !== "number" || !isFinite(value)) return "–"
+    var parts = Math.abs(value).toFixed(decimals).split(".")
+    var sign = value < 0 ? "-" : plus && value > 0 ? "+" : ""
+    return sign + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".") +
+           (parts.length > 1 ? "," + parts[1] : "") + (unit ? " " + unit : "")
+}
+function validYield(n) { return typeof n === "number" && isFinite(n) && n >= 0 }
+function validCell(n) { return typeof n === "number" && isFinite(n) && n > 0 && n <= 6 }
+
+// Sources have an array of 7 day values, index 0 = device's current day.
+// Distinguish missing history from genuine zero and flag partial sums.
+function solarDays(sources) {
+    var days = []
+    for (var d = 0; d < 7; d++) {
+        var sum = 0, found = 0
+        for (var s = 0; s < sources.length; s++) {
+            var n = sources[s].days[d]
+            if (validYield(n)) { sum += n; found++ }
+        }
+        days.push({value: found ? sum : null, count: found,
+                   partial: found > 0 && found < sources.length})
+    }
+    return days
+}
+function solarWeek(days) {
+    var sum = 0, found = 0, incomplete = false
+    for (var d = 0; d < days.length; d++) {
+        if (validYield(days[d].value)) { sum += days[d].value; found++ }
+        else incomplete = true
+        if (days[d].partial) incomplete = true
+    }
+    return {value: found ? sum : null, partial: incomplete, count: found}
+}
+function cellScale(cells, min, max) {
+    var lo = validCell(min) ? min : Infinity
+    var hi = validCell(max) ? max : -Infinity
+    for (var i = 0; i < cells.length; i++) {
+        if (!validCell(cells[i].v)) continue
+        lo = Math.min(lo, cells[i].v); hi = Math.max(hi, cells[i].v)
+    }
+    if (!isFinite(lo) || !isFinite(hi) || hi < lo) return {lo: 0, hi: 1}
+    // Avoid exaggerating very small differences or division by zero.
+    return {lo: Math.max(0, Math.floor((lo - 0.005)*1000)/1000),
+            hi: Math.max(hi + 0.005, lo + 0.025)}
+}

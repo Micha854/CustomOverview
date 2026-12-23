@@ -9,6 +9,8 @@ Rectangle {
     property string caption: ""
     property string reading: "–"
     property string detail: ""
+    property bool clickable: false
+    signal activated()
 
     Canvas {
         x: 8; y: 3; width: 15; height: 15
@@ -26,7 +28,7 @@ Rectangle {
         }
     }
     Text {
-        x: 27; y: 4; width: parent.width - 35; height: 12
+        x: 27; y: 4; width: parent.width - (tile.clickable ? 46 : 35); height: 12
         text: tile.caption
         color: "#a5b7c8"; font.bold: false; font.pixelSize: 10
         elide: Text.ElideRight
@@ -44,5 +46,16 @@ Rectangle {
         font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
         color: "#a5b7c8"; elide: Text.ElideRight
+    }
+    Text {
+        visible: tile.clickable
+        anchors.right: parent.right; anchors.rightMargin: 5
+        y: 1; text: "›"; color: "#91a6b8"; font.pixelSize: 16
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: tile.clickable
+        preventStealing: false
+        onClicked: tile.activated()
     }
 }
