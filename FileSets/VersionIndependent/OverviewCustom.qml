@@ -148,7 +148,7 @@ OverviewPage {
 
     Rectangle {
         anchors.fill: parent
-        color: "#111922"
+        color: "#0c141e"
     }
 
     // Classic overview Loader uses 480 x 272; scale uniformly if the host
@@ -164,7 +164,7 @@ OverviewPage {
             x: 6; y: 6; width: 468; height: 51; spacing: 6
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
-                color: "#1e2b37"
+                color: "#192633"
                 caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
                 reading: Fmt.format(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
                 detail: "L1 " + Fmt.format(Fmt.number(root.sys.grid.powerL1), 0, "") +
@@ -173,14 +173,14 @@ OverviewPage {
             }
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
-                color: "#1e2b37"; caption: "VERBRAUCH"
+                color: "#192633"; symbol: "house"; caption: "VERBRAUCH"
                 reading: Fmt.format(root.loadPower, 0, "W")
                 detail: "AC-in " + Fmt.format(Fmt.number(root.sys.acInLoad.power), 0, "") +
                         " · AC-out " + Fmt.format(Fmt.number(root.sys.acOutLoad.power), 0, "") + " W"
             }
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
-                color: "#1e2b37"; caption: "PV-ERZEUGUNG"
+                color: "#192633"; symbol: "solar"; caption: "PV-ERZEUGUNG"
                 reading: Fmt.format(root.pvPower, 0, "W")
                 detail: "DC " + Fmt.format(root.dcPvPower, 0, "") + " · AC " +
                         Fmt.format(root.acPvPower, 0, "") + " W"
@@ -257,11 +257,17 @@ OverviewPage {
 
         Rectangle {
             id: guardCard
-            x: 6; y: 211; width: 231; height: 43; radius: 5
-            color: "#1e2b37"
+            x: 6; y: 211; width: 231; height: 43; radius: 7
+            color: "#192633"
+            border.width: 1
+            border.color: root.guardActive === 1 ? "#665039" : "#293b4a"
             property color signalColor: !root.guardOnline || root.guardActive === null ? "#91a6b8" :
                 root.guardActive === 1 || root.guardSimulated === 1 ? "#e4ae65" :
                 root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
+            Rectangle {
+                x: 0; y: 7; width: 2; height: 29; radius: 1; color: guardCard.signalColor
+                opacity: guardSymbol.opacity
+            }
             Rectangle {
                 id: guardSymbol
                 x: 8; y: 9; width: 25; height: 25; radius: 12.5
@@ -298,15 +304,15 @@ OverviewPage {
         }
 
         Rectangle {
-            x: 243; y: 211; width: 231; height: 43; radius: 5
-            color: "#1e2b37"
+            x: 243; y: 211; width: 231; height: 43; radius: 7
+            color: "#192633"
             Text {
                 x: 10; y: 3; width: parent.width - 20; height: 11
                 text: "GESAMTSPEICHER · ESS-SOC"
                 font.pixelSize: 9; color: "#91a6b8"
             }
             Text {
-                x: 10; y: 15; width: 94; height: 25
+                x: 10; y: 13; width: 94; height: 23
                 text: Fmt.format(root.systemSoc, 1, "%")
                 font.pixelSize: 20; font.weight: Font.DemiBold
                 fontSizeMode: Text.Fit; minimumPixelSize: 13; color: "#f1f5f9"
@@ -319,7 +325,7 @@ OverviewPage {
                 fontSizeMode: Text.Fit; minimumPixelSize: 10
             }
             Text {
-                x: 106; y: 29; width: parent.width - 116; height: 12
+                x: 106; y: 27; width: parent.width - 116; height: 10
                 horizontalAlignment: Text.AlignRight
                 text: root.energy.capacity === null ? "Kapazität: –" :
                       "von " + Fmt.format(root.energy.capacity, 1, "kWh")
@@ -328,14 +334,14 @@ OverviewPage {
         }
 
         Rectangle {
-            x: 6; y: 261; width: 90; height: 4; radius: 2; color: "#354655"
+            x: 253; y: 249; width: 211; height: 3; radius: 2; color: "#354655"
             Rectangle {
                 width: root.systemSoc === null ? 0 : parent.width * root.systemSoc / 100
                 height: parent.height; radius: 2; color: "#63b5ed"
             }
         }
         Text {
-            x: 104; y: 256; width: 175; height: 14
+            x: 6; y: 256; width: 210; height: 14
             verticalAlignment: Text.AlignVCenter
             font.pixelSize: 9; color: "#91a6b8"
             text: "SOC-Differenz: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "PP")

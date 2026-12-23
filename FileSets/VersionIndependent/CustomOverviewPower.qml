@@ -2,13 +2,31 @@ import QtQuick 2
 
 Rectangle {
     id: tile
-    radius: 5
+    radius: 7
+    border.color: "#293b4a"
+    border.width: 1
+    property string symbol: "grid"
     property string caption: ""
     property string reading: "–"
     property string detail: ""
 
+    Canvas {
+        x: 8; y: 3; width: 15; height: 15
+        onPaint: {
+            var c = getContext("2d"); c.clearRect(0,0,width,height)
+            c.strokeStyle = tile.symbol === "solar" ? "#e5b969" : "#72b9f1"; c.lineWidth = 1.2
+            c.beginPath()
+            if (tile.symbol === "solar") {
+                c.arc(7.5,7.5,3.2,0,Math.PI*2)
+                for (var i=0;i<8;i++) { var a=i*Math.PI/4; c.moveTo(7.5+5*Math.cos(a),7.5+5*Math.sin(a)); c.lineTo(7.5+7*Math.cos(a),7.5+7*Math.sin(a)) }
+            } else if (tile.symbol === "house") {
+                c.moveTo(1,7); c.lineTo(7.5,1); c.lineTo(14,7); c.moveTo(3,6); c.lineTo(3,13); c.lineTo(12,13); c.lineTo(12,6)
+            } else { c.moveTo(2,14); c.lineTo(7.5,1); c.lineTo(13,14); c.moveTo(4,5); c.lineTo(11,5); c.moveTo(3,9); c.lineTo(12,9) }
+            c.stroke()
+        }
+    }
     Text {
-        x: 8; y: 4; width: parent.width - 16; height: 12
+        x: 27; y: 4; width: parent.width - 35; height: 12
         text: tile.caption
         color: "#a5b7c8"; font.bold: false; font.pixelSize: 10
         elide: Text.ElideRight

@@ -20,15 +20,17 @@ Rectangle {
                                   cap * referenceVoltage / 1000 : null
     readonly property var cellDelta: online ? Fmt.delta(Fmt.number(cellMin), Fmt.number(cellMax)) : null
     readonly property color ringColor: !online || charge === null ? "#354655" :
-        battery.monitored && Fmt.validSoc(battery.resume) && charge < battery.resume ? "#e4ae65" : accent
+        battery.monitored && Fmt.validSoc(battery.resume) && charge < battery.resume ? "#e4ae65" : watts !== null && watts < -5 ? "#78c6a1" : accent
     property real displayedSoc: charge === null ? 0 : charge
     Behavior on displayedSoc {
         enabled: card.animate && card.charge !== null
         NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
     }
 
-    radius: 6
-    color: "#1e2b37"
+    radius: 8
+    border.width: 1
+    border.color: "#293b4a"
+    color: "#192633"
     clip: true
 
     function field(path) { return prefix ? prefix + path : "" }
@@ -51,6 +53,9 @@ Rectangle {
         elide: Text.ElideRight
     }
 
+    Rectangle {
+        x: 4; y: 8; width: 3; height: 8; radius: 1.5; color: card.ringColor
+    }
     // One small Canvas per ring, repainted only on SOC or colour changes.
     // No continuous animation when the ring's SOC is stable.
     Item {
@@ -86,6 +91,15 @@ Rectangle {
                 function onAnimateChanged() { if (card.animate) ring.requestPaint() }
             }
         }
+        Rectangle {
+            id: chargePulse
+            width: 5; height: 5; radius: 2.5; color: "#e1f4ff"
+            visible: card.animate && card.online && card.watts !== null && card.watts > 5 && card.charge !== null && card.charge > 0
+            property real phase: 0
+            x: 42 + 36 * Math.cos(-Math.PI/2 + phase * Math.PI*2 * card.displayedSoc/100) - width/2
+            y: 42 + 36 * Math.sin(-Math.PI/2 + phase * Math.PI*2 * card.displayedSoc/100) - height/2
+            NumberAnimation on phase { from: 0; to: 1; duration: 1600; loops: Animation.Infinite; running: chargePulse.visible }
+        }
         Text {
             x: 9; y: 23; width: 66; height: 28
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
@@ -107,11 +121,16 @@ Rectangle {
         fontSizeMode: Text.Fit; minimumPixelSize: 13
         text: Fmt.signed(card.watts, 0, "W")
     }
+    Rectangle {
+        x: 108; y: 52; width: parent.width - 118; height: 15; radius: 7
+        color: "#293b49"
+    }
     Text {
         x: 108; y: 53; width: parent.width - 118; height: 13
-        color: "#91a6b8"; font.pixelSize: 10
+        horizontalAlignment: Text.AlignHCenter
+        color: card.watts !== null && Math.abs(card.watts) > 5 ? card.ringColor : "#a5bacb"; font.pixelSize: 10
         text: !card.online ? "Nicht verfügbar" : card.watts === null ? "–" :
-              card.watts > 5 ? "Laden" : card.watts < -5 ? "Entladen" : "Ruhezustand"
+              card.watts > 5 ? "Laden" : card.watts < -5 ? "Entladen" : "Standby"
     }
     Text {
         x: 108; y: 70; width: 60; height: 14

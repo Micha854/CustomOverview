@@ -1,10 +1,14 @@
-# CustomOverview v0.3
+# CustomOverview v0.4
+
+## Änderungen v0.4
+Dezente Symbole, Status-Pills, Ladeimpuls im SOC-Ring, Warnakzent und Fortschrittsbalken in der Gesamtspeicher-Kachel. Detailansichten sind noch nicht enthalten. QML-Laufzeittest auf dem Zielgerät erforderlich.
+
 
 Eine zusätzliche, eigenständige Energieübersicht für die klassische Venus OS GUI v1.
 Die beiden vorhandenen Übersichten bleiben erhalten. Die dritte Seite wird über
 die normale Übersichts-Navigation erreicht.
 
-## Neu in v0.3 – Compact Dark
+## Neu in v0.4 – Modern Energy
 
 - Größere, durchgehende SOC-Ringe mit separatem Prozentzeichen und
   animiertem SOC-Bogen.
@@ -52,8 +56,8 @@ Inhalt des ZIP in das bestehende Repository übernehmen. Danach:
 ```sh
 git add -A
 git update-index --chmod=+x setup
-git commit -m "v0.3 Compact Dark"
-git tag -a v0.3 -m "Compact Dark - größere SOC-Ringe und Gesamtspeicher"
+git commit -m "v0.4 Modern Energy"
+git tag -a v0.4 -m "Modern Energy - größere SOC-Ringe und Gesamtspeicher"
 git push origin main --follow-tags
 ```
 
@@ -119,8 +123,8 @@ Entpacke das ZIP und führe im Ordner CustomOverview aus:
 git init -b main
 git add .
 git update-index --chmod=+x setup
-git commit -m "Initial release CustomOverview v0.3"
-git tag -a v0.3 -m "Compact Dark"
+git commit -m "Initial release CustomOverview v0.4"
+git tag -a v0.4 -m "Modern Energy"
 git remote add origin https://github.com/Micha854/CustomOverview.git
 git push -u origin main --follow-tags
 ```
