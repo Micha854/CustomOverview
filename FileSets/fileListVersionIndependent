@@ -1,0 +1,5 @@
+/opt/victronenergy/gui/qml/OverviewCustom.qml
+/opt/victronenergy/gui/qml/CustomOverviewBattery.qml
+/opt/victronenergy/gui/qml/CustomOverviewBatterySource.qml
+/opt/victronenergy/gui/qml/CustomOverviewPower.qml
+/opt/victronenergy/gui/qml/CustomOverviewFormat.js

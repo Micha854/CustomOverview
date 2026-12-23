@@ -1,0 +1,18 @@
+#!/bin/bash
+# SetupHelper manages patches, backups, rollback and GUI restart.
+source "/data/SetupHelper/HelperResources/IncludeHelpers"
+
+if [ "$scriptAction" = NONE ]; then
+    echo "CustomOverview - zusätzliche GUI-v1-Energieübersicht (nur lesend)"
+    standardActionPrompt
+fi
+
+if [ "$scriptAction" = INSTALL ]; then
+    logMessage "Installing CustomOverview GUI v1"
+    if ! python3 "$scriptDir/check_main.py" /opt/victronenergy/gui/qml/Main.qml; then
+        logMessage "CustomOverview: unsupported Main.qml; refusing to modify GUI"
+        installFailed=true
+    fi
+fi
+
+endScript INSTALL_FILES

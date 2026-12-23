@@ -1,0 +1,12 @@
+--- Main.qml.orig
++++ Main.qml
+@@ -315,6 +315,9 @@
+                 ListElement {
+                         pageSource: "OverviewTiles.qml"
+                 }
++                ListElement {
++                        pageSource: "OverviewCustom.qml"
++                }
+         }
+ 
+         Component {
