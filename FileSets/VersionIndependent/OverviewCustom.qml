@@ -140,7 +140,7 @@ OverviewPage {
 
     Rectangle {
         anchors.fill: parent
-        color: "#e9edf0"
+        color: "#101820"
     }
 
     // Classic overview Loader uses 480 x 272; scale uniformly if the host
@@ -156,7 +156,7 @@ OverviewPage {
             x: 6; y: 6; width: 468; height: 58; spacing: 5
             CustomOverviewPower {
                 width: (parent.width - 10) / 3; height: parent.height
-                color: root.gridPower !== null && root.gridPower < 0 ? "#327d69" : "#b44c41"
+                color: "#1e2b37"
                 caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
                 reading: Fmt.format(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
                 detail: "L1 " + Fmt.format(Fmt.number(root.sys.grid.powerL1), 0, "") +
@@ -165,69 +165,94 @@ OverviewPage {
             }
             CustomOverviewPower {
                 width: (parent.width - 10) / 3; height: parent.height
-                color: "#287f59"; caption: "AC-VERBRAUCH"
+                color: "#1e2b37"; caption: "AC-VERBRAUCH"
                 reading: Fmt.format(root.loadPower, 0, "W")
                 detail: "AC-in " + Fmt.format(Fmt.number(root.sys.acInLoad.power), 0, "") +
                         " · AC-out " + Fmt.format(Fmt.number(root.sys.acOutLoad.power), 0, "") + " W"
             }
             CustomOverviewPower {
                 width: (parent.width - 10) / 3; height: parent.height
-                color: "#b27817"; caption: "PV-ERZEUGUNG"
+                color: "#1e2b37"; caption: "PV-ERZEUGUNG"
                 reading: Fmt.format(root.pvPower, 0, "W")
                 detail: "DC " + Fmt.format(root.dcPvPower, 0, "") + " · AC " +
                         Fmt.format(root.acPvPower, 0, "") + " W"
             }
         }
 
+        Item {
+            x: 6; y: 64; width: 468; height: 22
+            property real phase: 0
+            Timer { interval: 40; repeat: true; running: root.active && root.visible
+                onTriggered: parent.phase = (parent.phase + 0.025) % 1 }
+            Repeater {
+                model: 3
+                delegate: Item {
+                    x: 76 + index * 157; width: 1; height: 22
+                    property var watts: index === 0 ? root.gridPower : index === 1 ? root.loadPower : root.pvPower
+                    property bool outward: index === 1 || (index === 0 && watts !== null && watts < 0)
+                    Rectangle { width: 1; height: 11; color: "#38566d" }
+                    Rectangle { width: 4; height: 4; radius: 2; x: -1.5
+                        visible: parent.watts !== null && Math.abs(parent.watts) > 5
+                        y: 1 + 8 * (parent.outward ? 1 - parent.parent.phase : parent.parent.phase)
+                        color: "#83c8f4" }
+                }
+            }
+            Rectangle { x: 76; y: 11; width: 314; height: 1; color: "#38566d" }
+        }
+
         Row {
-            x: 6; y: 69; width: 468; height: 124; spacing: 5
+            x: 6; y: 86; width: 468; height: 112; spacing: 5
             CustomOverviewBattery {
                 width: (parent.width - 5) / 2; height: parent.height
                 battery: root.firstBattery
                 bridgeOnline: root.guardOnline
-                accent: "#147f99"
+                accent: "#63b5ed"
+                animate: root.active && root.visible
             }
             CustomOverviewBattery {
                 width: (parent.width - 5) / 2; height: parent.height
                 battery: root.secondBattery
                 bridgeOnline: root.guardOnline
-                accent: "#287d70"
+                accent: "#63b5ed"
+                animate: root.active && root.visible
             }
         }
 
         Rectangle {
-            x: 6; y: 198; width: 468; height: 48; radius: 5
-            color: Fmt.guardColor(root.guardOnline, root.guardActive, root.guardSimulated, root.guardStatus)
+            x: 6; y: 203; width: 468; height: 43; radius: 5
+            color: "#1e2b37"
+            property color signalColor: !root.guardOnline || root.guardActive === null ? "#91a6b8" : root.guardActive === 1 || root.guardSimulated === 1 ? "#e8ad60" : root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
             // Status symbol built from Qt primitives, no external assets.
             Rectangle {
-                x: 8; y: 9; width: 30; height: 30; radius: 15
-                color: "#25ffffff"; border.width: 1; border.color: "#b0ffffff"
+                id: guardSymbol; x: 8; y: 7; width: 30; height: 30; radius: 15
+                color: "transparent"; border.width: 1; border.color: parent.signalColor
+                SequentialAnimation on opacity { running: root.active && root.visible && root.guardOnline && root.guardActive === 1; loops: Animation.Infinite; NumberAnimation { to: 0.55; duration: 900 } NumberAnimation { to: 1; duration: 900 } onRunningChanged: if (!running) guardSymbol.opacity = 1 }
                 Text {
                     anchors.centerIn: parent
                     text: !root.guardOnline || root.guardActive === null ? "?" :
                           root.guardActive === 1 ? "!" : root.guardSimulated === 1 ? "~" :
                           root.guardStatus === "Normalbetrieb" ? "✓" : "–"
-                    color: "white"; font.pixelSize: 20; font.bold: true
+                    color: parent.parent.signalColor; font.pixelSize: 20; font.bold: true
                 }
             }
             Text {
-                x: 47; y: 5; width: 324; height: 17; color: "white"
+                x: 47; y: 5; width: 324; height: 17; color: parent.signalColor
                 font.pixelSize: 13; font.bold: true; elide: Text.ElideRight
                 text: root.guardHeadline()
             }
             Text {
-                x: 47; y: 25; width: 324; height: 15
+                x: 47; y: 23; width: 324; height: 15
                 color: "#ffffff"; font.pixelSize: 11; elide: Text.ElideRight
                 text: root.guardDescription()
             }
-            Rectangle { x: 381; y: 7; height: 34; width: 1; color: "#70ffffff" }
+            Rectangle { x: 381; y: 7; height: 34; width: 1; color: "#354655" }
             Text {
                 x: 387; y: 4; width: 74; height: 13
                 horizontalAlignment: Text.AlignHCenter; color: "#ffffff"
                 font.pixelSize: 10; text: "ESS-SOC"
             }
             Text {
-                x: 385; y: 17; width: 78; height: 27
+                x: 385; y: 17; width: 78; height: 24
                 horizontalAlignment: Text.AlignHCenter; color: "white"
                 font.pixelSize: 23; font.bold: true; fontSizeMode: Text.Fit; minimumPixelSize: 12
                 text: Fmt.format(root.systemSoc, 1, "%")
@@ -236,19 +261,19 @@ OverviewPage {
         Text {
             x: 7; y: 250; width: 190; height: 16
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#354b60"
+            font.pixelSize: 10; color: "#91a6b8"
             text: "SOC-Abweichung: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "PP")
         }
         Text {
             x: 197; y: 250; width: 86; height: 16
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#354b60"
+            font.pixelSize: 10; color: "#91a6b8"
             text: root.pageCount > 1 ? "Speicher " + (root.batteryPage + 1) + "/" + root.pageCount : ""
         }
         Text {
             x: 284; y: 250; width: 189; height: 16
             horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#354b60"; text: root.clockText
+            font.pixelSize: 10; color: "#91a6b8"; text: root.clockText
         }
     }
 }

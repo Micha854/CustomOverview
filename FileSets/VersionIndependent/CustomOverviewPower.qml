@@ -10,7 +10,7 @@ Rectangle {
     Text {
         x: 8; y: 4; width: parent.width - 16; height: 12
         text: tile.caption
-        color: "#ffffff"; font.bold: true; font.pixelSize: 10
+        color: "#a5b7c8"; font.bold: false; font.pixelSize: 10
         elide: Text.ElideRight
     }
     Text {
@@ -25,6 +25,6 @@ Rectangle {
         text: tile.detail
         font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter
-        color: "#ffffff"; elide: Text.ElideRight
+        color: "#a5b7c8"; elide: Text.ElideRight
     }
 }

@@ -1,3 +1,7 @@
+## v0.2 – Modern Dark
+
+Dunkle Karten, animierte SOC-Ringe und dezente Flussindikatoren (25 Hz, nur bei aktiver Übersicht). Die Datenanbindung bleibt unverändert. Flussindikatoren zeigen einzelne Leistungsrichtungen, keine gemessenen Punkt-zu-Punkt-Flüsse. QML-Laufzeittest auf Venus OS erforderlich.
+
 # CustomOverview v0.1
 
 Eine zusätzliche, eigenständige Energieübersicht für die klassische Venus OS GUI v1.
