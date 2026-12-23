@@ -9,16 +9,20 @@ Rectangle {
     property var acPower: null
     signal dismissed()
     property var sources: []
-    readonly property var days: Fmt.solarDays(sources)
-    readonly property var week: Fmt.solarWeek(days)
+    property int period: 7
+    property int selectedDay: 0
+    property int sourcePage: 0
+    property date referenceDate: new Date()
+    readonly property var allDays: Fmt.solarDays(sources, 30)
+    readonly property var days: allDays.slice(0, period)
+    readonly property var totals: Fmt.solarWeek(days)
+    readonly property var stats: Fmt.solarStats(days)
     readonly property real peak: {
         var m = 0
         for (var i = 0; i < days.length; i++)
             if (Fmt.validYield(days[i].value)) m = Math.max(m, days[i].value)
         return Math.max(0.1, m)
     }
-    property int selectedDay: 0
-    property int sourcePage: 0
     readonly property int sourcePages: Math.max(1, Math.ceil(sources.length / 2))
     readonly property var sourceSlice: sources.slice(sourcePage * 2, sourcePage * 2 + 2)
     function queueRefresh() { if (refresh) refresh.restart() }
@@ -29,20 +33,38 @@ Rectangle {
             if (r) rows.push({uid: r.entryUid, label: r.label, days: r.days})
         }
         rows.sort(function(a,b) { return a.label.localeCompare(b.label) || a.uid.localeCompare(b.uid) })
+        for (var j = 0; j < rows.length; j++) rows[j].shade = Fmt.solarColor(j)
         sources = rows
         if (sourcePage >= sourcePages) sourcePage = 0
     }
-    function dayName(d) { return d === 0 ? "Heute" : d === 1 ? "Gestern" : "−" + d + " T." }
+    function dateLabel(d) {
+        var t = new Date(referenceDate.getTime())
+        t.setDate(t.getDate() - d)
+        return Qt.formatDate(t, "dd.MM.")
+    }
     function reading(d) {
-        return Fmt.format(days[d].value, 2, "") + (days[d].partial ? "*" : "") +
-               (days[d].value === null ? "" : " kWh")
+        var p = allDays[d]
+        return Fmt.format(p.value, 2, "") + (p.partial ? "*" : "") +
+               (p.value === null ? "" : " kWh")
+    }
+    function setPeriod(n) {
+        period = n
+        if (selectedDay >= n) selectedDay = 0
+    }
+    function segmentBefore(sourceIndex, offset) {
+        var sum = 0
+        for (var j = 0; j < sourceIndex; j++) {
+            var n = sources[j].days[offset]
+            if (Fmt.validYield(n)) sum += n
+        }
+        return sum
     }
 
     Component.onCompleted: queueRefresh()
     Timer { id: refresh; interval: 120; onTriggered: detail.rebuild() }
+    Timer { interval: 60000; repeat: true; running: true
+        onTriggered: detail.referenceDate = new Date() }
 
-    // Same native DBusServices model and filtering API as GUI v1's ESS page.
-    // MPPT service names and USB ports are discovered when the page is opened.
     Item {
         visible: false; width: 0; height: 0
         Repeater {
@@ -68,74 +90,111 @@ Rectangle {
     CustomOverviewDetailHeader {
         x: 6; y: 5; width: 468; height: 34
         title: "Solarertrag"
-        subtitle: sources.length + " erkannte MPPTs · DC-Historie"
+        subtitle: detail.sources.length + " MPPTs · DC-Reglerhistorie"
         reading: Fmt.grouped(detail.pvPower, 0, "W")
         accent: "#e5b969"
         onDismissed: detail.dismissed()
     }
     Row {
-        x: 6; y: 44; width: 468; height: 39; spacing: 6
+        x: 6; y: 43; width: 468; height: 39; spacing: 6
         CustomOverviewMetric {
-            width: (parent.width - 12) / 3; height: parent.height
-            caption: "HEUTE · BISHER"; reading: detail.reading(0); accent: "#e5b969"
+            width: (parent.width - 24) / 5; height: parent.height
+            caption: "AKTUELLER TAG"; reading: detail.reading(0); accent: "#e5b969"
         }
         CustomOverviewMetric {
-            width: (parent.width - 12) / 3; height: parent.height
-            caption: "GESTERN"; reading: detail.reading(1)
+            width: (parent.width - 24) / 5; height: parent.height
+            caption: "VORIGER TAG"; reading: detail.reading(1)
         }
         CustomOverviewMetric {
-            width: (parent.width - 12) / 3; height: parent.height
-            caption: detail.week.partial ? "7 TAGE · TEILSUMME" : "7 TAGE · INKL. HEUTE"
-            reading: Fmt.format(detail.week.value, 2, "kWh")
+            width: (parent.width - 24) / 5; height: parent.height
+            caption: detail.period + " TAGE" + (detail.totals.partial ? " · TEIL" : "")
+            reading: Fmt.format(detail.totals.value, 2, "kWh")
+        }
+        CustomOverviewMetric {
+            width: (parent.width - 24) / 5; height: parent.height
+            caption: "Ø " + detail.stats.count + " VOLLE TAGE"
+            reading: Fmt.format(detail.stats.average, 2, "kWh")
+        }
+        CustomOverviewMetric {
+            width: (parent.width - 24) / 5; height: parent.height
+            caption: detail.stats.bestDay < 0 ? "BESTER TAG" : "BESTER ≈ " + detail.dateLabel(detail.stats.bestDay)
+            reading: Fmt.format(detail.stats.best, 2, "kWh")
         }
     }
     Rectangle {
         id: chart
-        x: 6; y: 89; width: 468; height: 116; radius: 7; color: "#192633"
+        x: 6; y: 88; width: 468; height: 122; radius: 7; color: "#192633"
         border.width: 1; border.color: "#293b4a"
         Text {
-            x: 8; y: 4; width: 230; height: 12
-            text: "Tagesertrag (kWh)"; color: "#e5edf5"; font.pixelSize: 10
+            x: 8; y: 7; width: 240; height: 13
+            text: "Tagesertrag (kWh) · Datum ≈"; color: "#e5edf5"; font.pixelSize: 10
         }
-        Text {
-            x: 238; y: 4; width: 222; height: 12
-            horizontalAlignment: Text.AlignRight
-            text: "Tag antippen für Aufteilung"; color: "#91a6b8"; font.pixelSize: 9
-        }
-        Rectangle { x: 9; y: 88; width: 450; height: 1; color: "#354655" }
         Row {
-            x: 9; y: 18; width: 450; height: 96
+            x: 282; y: 3; width: 178; height: 23; spacing: 3
             Repeater {
-                model: 7
+                model: [7, 14, 30]
+                delegate: Rectangle {
+                    width: 56; height: 23; radius: 5
+                    color: detail.period === modelData ? "#38566c" : "#26394a"
+                    Text { anchors.centerIn: parent; text: modelData + " T"; color: "#e5edf5"; font.pixelSize: 11 }
+                    MouseArea { anchors.fill: parent; preventStealing: false; onClicked: detail.setPeriod(modelData) }
+                }
+            }
+        }
+        Rectangle { x: 9; y: 97; width: 450; height: 1; color: "#354655" }
+        Row {
+            x: 9; y: 27; width: 450; height: 94
+            Repeater {
+                model: detail.period
                 delegate: Item {
                     id: day
-                    width: 450 / 7; height: 96
-                    property int offset: 6 - index
-                    property var point: detail.days[offset]
+                    width: 450 / detail.period; height: 94
+                    property int offset: detail.period - 1 - index
+                    property var point: detail.days[offset] || {value:null,partial:false}
                     property bool chosen: detail.selectedDay === offset
+                    property real barWidth: Math.min(28, Math.max(5, width - 5))
                     Rectangle {
-                        x: 3; y: 0; width: parent.width - 6; height: 95
-                        color: day.chosen ? "#26394a" : "transparent"; radius: 5
+                        x: 1; y: 0; width: parent.width - 2; height: 92
+                        color: day.chosen ? "#26394a" : "transparent"; radius: 4
+                        border.color: day.chosen ? "#53758b" : "transparent"; border.width: 1
+                    }
+                    // Stack every reported MPPT value, not inferred splits.
+                    Repeater {
+                        model: detail.sources
+                        delegate: Rectangle {
+                            property var amount: modelData.days[day.offset]
+                            width: day.barWidth
+                            x: (day.width - width)/2
+                            height: Fmt.validYield(amount) && amount > 0 ? 49 * amount / detail.peak : 0
+                            y: 70 - 49 * detail.segmentBefore(index, day.offset) / detail.peak - height
+                            visible: height > 0
+                            color: modelData.shade
+                            Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                            Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                        }
                     }
                     Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: 70 - height; width: 25
-                        height: day.point.value === null ? 0 : Math.max(2, 50 * day.point.value / detail.peak)
-                        visible: day.point.value !== null
-                        radius: 3; color: day.point.partial ? "#ad8353" : day.offset === 0 ? "#e5b969" : "#6999b8"
-                        Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                        visible: day.point.value === 0
+                        x: (parent.width - day.barWidth)/2; y: 68; width: day.barWidth; height: 2; color: "#91a6b8"
                     }
                     Text {
-                        y: 3; width: parent.width; height: 15
-                        text: Fmt.format(day.point.value, 2, "") + (day.point.partial ? "*" : "")
+                        visible: detail.period <= 14 || day.point.value === null || day.point.partial
+                        y: 1; width: parent.width; height: 16
+                        text: day.point.value === null ? "–" : detail.period > 14 ? "*" :
+                            Fmt.format(day.point.value, detail.period === 7 ? 2 : 1, "") + (day.point.partial ? "*" : "")
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 10; fontSizeMode: Text.Fit; minimumPixelSize: 8
-                        color: "#e5edf5"
+                        font.pixelSize: detail.period === 7 ? 10 : 9; fontSizeMode: Text.Fit; minimumPixelSize: 7
+                        color: day.point.partial ? "#e5b969" : "#e5edf5"
                     }
                     Text {
-                        y: 74; width: parent.width; height: 17
-                        text: detail.dayName(day.offset); horizontalAlignment: Text.AlignHCenter
-                        color: day.chosen ? "#e5b969" : "#91a6b8"; font.pixelSize: 10
+                        // Sparse labels in 14/30 day views; tapping each bar reveals its date.
+                        visible: detail.period === 7 || day.offset === 0 || day.offset % (detail.period === 14 ? 3 : 6) === 0
+                        y: 73; width: detail.period === 30 ? 34 : parent.width; height: 15
+                        x: detail.period === 30 ? (day.offset === 0 ? parent.width - width : (parent.width-width)/2) : 0
+                        text: detail.dateLabel(day.offset)
+                        horizontalAlignment: Text.AlignHCenter
+                        color: day.chosen ? "#e5b969" : "#91a6b8"
+                        font.pixelSize: detail.period === 7 ? 10 : 8
                     }
                     MouseArea { anchors.fill: parent; preventStealing: false
                         onClicked: { detail.selectedDay = day.offset; detail.sourcePage = 0 } }
@@ -144,41 +203,46 @@ Rectangle {
         }
     }
     Rectangle {
-        x: 6; y: 211; width: 468; height: 55; radius: 7; color: "#192633"
+        x: 6; y: 216; width: 468; height: 50; radius: 7; color: "#192633"
         border.width: 1; border.color: "#293b4a"
         Text {
-            x: 8; y: 3; width: 350; height: 12
-            text: detail.dayName(detail.selectedDay) + " · MPPT-Aufteilung"
-            font.pixelSize: 10; color: "#91a6b8"
+            x: 8; y: 3; width: 345; height: 13
+            text: "≈ " + detail.dateLabel(detail.selectedDay) + " · " +
+                  (detail.selectedDay === 0 ? "Aktueller Reglertag" : detail.selectedDay + " T. zurück") +
+                  "  ·  " + detail.reading(detail.selectedDay)
+            font.pixelSize: 11; color: "#e5edf5"; elide: Text.ElideRight
         }
         Text {
-            x: 8; y: 17; width: 450; height: 18
+            x: 8; y: 17; width: 450; height: 15
             visible: detail.sources.length === 0
-            text: "Keine Solarladeregler erkannt"
-            color: "#a5b7c8"; font.pixelSize: 11
+            text: "Keine Solarladeregler erkannt"; color: "#a5b7c8"; font.pixelSize: 11
         }
         Row {
-            x: 8; y: 15; width: 452; height: 22; spacing: 6
+            x: 8; y: 16; width: 452; height: 19; spacing: 6
             Repeater {
                 model: detail.sourceSlice
-                delegate: Text {
-                    width: (452 - 6) / 2; height: 22
-                    verticalAlignment: Text.AlignVCenter
-                    text: modelData.label + "  " + Fmt.format(modelData.days[detail.selectedDay], 2, "kWh")
-                    color: "#e5edf5"; font.pixelSize: 12; elide: Text.ElideRight
+                delegate: Item {
+                    width: (452 - 6) / 2; height: 19
+                    Rectangle { x: 0; y: 6; width: 8; height: 8; radius: 2; color: modelData.shade }
+                    Text {
+                        x: 12; width: parent.width - 12; height: parent.height
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelData.label + "  " + Fmt.format(modelData.days[detail.selectedDay], 2, "kWh")
+                        color: "#e5edf5"; font.pixelSize: 11; elide: Text.ElideRight
+                    }
                 }
             }
         }
         Rectangle {
             visible: detail.sourcePages > 1
-            x: 365; y: 1; width: 95; height: 14; radius: 3; color: "#293b49"
+            x: 365; y: 1; width: 95; height: 15; radius: 3; color: "#293b49"
             Text { anchors.centerIn: parent; text: (detail.sourcePage+1) + "/" + detail.sourcePages + " ›"; font.pixelSize: 10; color: "#e5edf5" }
             MouseArea { anchors.fill: parent; preventStealing: false
                 onClicked: detail.sourcePage = (detail.sourcePage+1) % detail.sourcePages }
         }
         Text {
-            x: 8; y: 38; width: 452; height: 12
-            text: "– fehlt · * Teilsumme · Reglertage, nur erkannte MPPTs (kein AC-Ertrag)"
+            x: 8; y: 36; width: 452; height: 11
+            text: "– fehlt · * Teilsumme · Datum geschätzt (Reglertage) · nur DC-MPPTs"
             font.pixelSize: 9; color: "#91a6b8"; elide: Text.ElideRight
         }
     }

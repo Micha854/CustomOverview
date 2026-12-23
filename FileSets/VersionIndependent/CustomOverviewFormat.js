@@ -112,11 +112,12 @@ function grouped(value, decimals, unit, plus) {
 function validYield(n) { return typeof n === "number" && isFinite(n) && n >= 0 }
 function validCell(n) { return typeof n === "number" && isFinite(n) && n > 0 && n <= 6 }
 
-// Sources have an array of 7 day values, index 0 = device's current day.
+// Sources have an array of day values, index 0 = device's current day.
 // Distinguish missing history from genuine zero and flag partial sums.
-function solarDays(sources) {
+function solarDays(sources, length) {
+    length = length || 7
     var days = []
-    for (var d = 0; d < 7; d++) {
+    for (var d = 0; d < length; d++) {
         var sum = 0, found = 0
         for (var s = 0; s < sources.length; s++) {
             var n = sources[s].days[d]
@@ -147,4 +148,50 @@ function cellScale(cells, min, max) {
     // Avoid exaggerating very small differences or division by zero.
     return {lo: Math.max(0, Math.floor((lo - 0.005)*1000)/1000),
             hi: Math.max(hi + 0.005, lo + 0.025)}
+}
+
+// Average and maximum use complete, concluded controller days only.
+function solarStats(days) {
+    var count = 0, total = 0, best = null, bestDay = -1
+    for (var i = 1; i < days.length; i++) {
+        if (!validYield(days[i].value) || days[i].partial) continue
+        count++; total += days[i].value
+        if (best === null || days[i].value > best) { best = days[i].value; bestDay = i }
+    }
+    return {average: count ? total / count : null, best: best, bestDay: bestDay, count: count}
+}
+function solarColor(index) {
+    var palette = ["#71b9e8", "#e5b969", "#89c8a9", "#a9a0d4", "#d59887", "#8dbdbf"]
+    return palette[index % palette.length]
+}
+// Real values only; independent of the BMS-reported min/max.
+function cellExtremes(cells) {
+    var lo = null, hi = null
+    for (var i = 0; i < cells.length; i++) {
+        var v = cells[i].v
+        if (!validCell(v)) continue
+        if (lo === null || v < lo) lo = v
+        if (hi === null || v > hi) hi = v
+    }
+    return {lo: lo, hi: hi}
+}
+function cellColor(v, extremes) {
+    if (!validCell(v) || extremes.lo === null || extremes.hi === null ||
+        Math.abs(extremes.hi - extremes.lo) < 0.0005) return "#63b5ed"
+    if (Math.abs(v - extremes.lo) < 0.0005) return "#e4ae65"
+    if (Math.abs(v - extremes.hi) < 0.0005) return "#78c6a1"
+    return "#63b5ed"
+}
+function signedTotal(rows) {
+    if (!rows || !rows.length) return null
+    var total = 0, seen = {}
+    for (var i = 0; i < rows.length; i++) {
+        var b = rows[i]
+        if (!b || !b.physical || !b.liveConnected || !serviceName(b.service) ||
+            seen[b.service] || typeof b.livePower !== "number" || !isFinite(b.livePower))
+            return null
+        seen[b.service] = true
+        total += b.livePower
+    }
+    return total
 }

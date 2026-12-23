@@ -63,11 +63,26 @@ class PackageTests(unittest.TestCase):
         self.assertIn("model: DBusServices", solar)
         self.assertIn("solarcharger", solar)
         self.assertNotIn("ttyUSB", solar + source)
-        for day in range(7):
+        for day in range(30):
             self.assertIn(f"/History/Daily/{day}/Yield", source)
         self.assertIn("/Voltages/Cell", battery)
         self.assertIn("Keine Einzelzellspannungen verfügbar", battery)
         self.assertIn('detailKind === ""', overview)
+        for screen in ("grid", "load", "guard", "storage"):
+            self.assertIn(f'detailKind === "{screen}"', overview)
+            self.assertIn(f'detailKind = "{screen}"', overview)
+        self.assertIn("model: [7, 14, 30]", solar)
+        self.assertIn("segmentBefore", solar)
+        grid = (ui / "CustomOverviewGridDetail.qml").read_text()
+        self.assertIn("model: DBusServices", grid)
+        self.assertIn("meterRows.length === 1", grid)
+        self.assertNotIn("ttyUSB", grid)
+        guard = (ui / "CustomOverviewGuardDetail.qml").read_text()
+        self.assertIn("/LastProtection", guard)
+        self.assertIn("/PreviousLimit", guard)
+        storage = (ui / "CustomOverviewStorageDetail.qml").read_text()
+        self.assertIn("Fmt.energyTotals", storage)
+        self.assertIn("Fmt.signedTotal", storage)
 
     def test_read_only(self):
         for file in (FS / "VersionIndependent").glob("*"):

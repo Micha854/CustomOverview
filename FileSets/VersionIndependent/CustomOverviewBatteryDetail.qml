@@ -20,6 +20,13 @@ Rectangle {
     readonly property int pageCount: Math.max(1, Math.ceil(cells.length / 16))
     readonly property var pageCells: cells.slice(cellPage * 16, (cellPage + 1) * 16)
     readonly property var scaleValues: Fmt.cellScale(cells, minV, maxV)
+    readonly property var extremes: Fmt.cellExtremes(cells)
+    readonly property bool reportedRange: Fmt.validCell(minV) && Fmt.validCell(maxV) && maxV >= minV
+    readonly property var gaugeScale: Fmt.cellScale([], minV, maxV)
+    function gaugePosition(value) {
+        if (!Fmt.validCell(value)) return 0
+        return Math.max(0, Math.min(1, (value - gaugeScale.lo)/(gaugeScale.hi - gaugeScale.lo)))
+    }
     function field(path) { return prefix ? prefix + path : "" }
     function val(item) { return online ? Fmt.number(item) : null }
     function permission(item) {
@@ -106,6 +113,7 @@ Rectangle {
         Text {
             x: 233; y: 5; width: 226; height: 13
             horizontalAlignment: Text.AlignRight; color: "#91a6b8"; font.pixelSize: 10
+            visible: detail.pageCells.length > 0 || !detail.reportedRange
             text: "Min " + Fmt.format(detail.minV, 3, "") + "  ·  Max " + Fmt.format(detail.maxV, 3, "")
         }
         Item {
@@ -135,13 +143,13 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: 64 - height; width: Math.min(18, parent.width - 5)
                             height: Math.max(2, parent.fraction * 46); radius: 2
-                            color: detail.minV !== null && Math.abs(modelData.v - detail.minV) < 0.0005 ? "#e4ae65" : "#63b5ed"
+                            color: Fmt.cellColor(modelData.v, detail.extremes)
                             Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: 0; width: parent.width; height: 15
-                            text: Fmt.format(modelData.v, 3, ""); color: "#e5edf5"
+                            y: Math.max(0, 64 - Math.max(2, parent.fraction * 46) - 15); width: parent.width; height: 14
+                            text: Fmt.format(modelData.v, 3, ""); color: Fmt.cellColor(modelData.v, detail.extremes)
                             font.pixelSize: 9; fontSizeMode: Text.Fit; minimumPixelSize: 7
                             horizontalAlignment: Text.AlignHCenter
                         }
@@ -154,21 +162,53 @@ Rectangle {
                 }
             }
         }
+        Item {
+            visible: detail.pageCells.length === 0 && detail.reportedRange
+            x: 8; y: 22; width: 452; height: 80
+            Row {
+                width: parent.width; height: 42; spacing: 6
+                Repeater {
+                    model: [
+                        {label: "MINIMUM", reading: Fmt.format(detail.minV,3,"V"), shade:"#e4ae65"},
+                        {label: "DIFFERENZ", reading: Fmt.format(Fmt.delta(detail.minV,detail.maxV),0,"mV"), shade:"#e5edf5"},
+                        {label: "MAXIMUM", reading: Fmt.format(detail.maxV,3,"V"), shade:"#78c6a1"}
+                    ]
+                    delegate: Item {
+                        width: (452-12)/3; height: 42
+                        Text { y: 0; width: parent.width; height: 13; horizontalAlignment: Text.AlignHCenter
+                            text: modelData.label; color: "#91a6b8"; font.pixelSize: 10 }
+                        Text { y: 13; width: parent.width; height: 27; horizontalAlignment: Text.AlignHCenter
+                            text: modelData.reading; color: modelData.shade; font.pixelSize: 19; font.weight: Font.DemiBold }
+                    }
+                }
+            }
+            Rectangle {
+                id: voltageTrack
+                x: 20; y: 47; width: 412; height: 6; radius: 3; color: "#354655"
+                readonly property real minX: width * detail.gaugePosition(detail.minV)
+                readonly property real maxX: width * detail.gaugePosition(detail.maxV)
+                Rectangle { x: voltageTrack.minX; width: Math.max(1, voltageTrack.maxX - x); height: parent.height; radius: 3; color: "#63b5ed" }
+                Rectangle { x: voltageTrack.minX - 4; y: -2; width: 10; height: 10; radius: 5; color: "#e4ae65" }
+                Rectangle { x: voltageTrack.maxX - 4; y: -2; width: 10; height: 10; radius: 5; color: "#78c6a1" }
+            }
+            Text { x: 20; y: 58; width: 75; height: 12; text: Fmt.format(detail.gaugeScale.lo,3,"V"); color: "#91a6b8"; font.pixelSize: 9 }
+            Text { x: 100; y: 58; width: 252; height: 12; text: "BMS-Spannungsbereich"; horizontalAlignment: Text.AlignHCenter; color: "#91a6b8"; font.pixelSize: 9 }
+            Text { x: 357; y: 58; width: 75; height: 12; text: Fmt.format(detail.gaugeScale.hi,3,"V"); horizontalAlignment: Text.AlignRight; color: "#91a6b8"; font.pixelSize: 9 }
+            Text { x: 0; y: 70; width: 452; height: 12; text: "Keine Einzelzellspannungen verfügbar"; horizontalAlignment: Text.AlignHCenter; color: "#91a6b8"; font.pixelSize: 9 }
+        }
         Text {
-            visible: detail.pageCells.length === 0
+            visible: detail.pageCells.length === 0 && !detail.reportedRange
             x: 12; y: 36; width: parent.width - 24; height: 54
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-            text: !detail.online ? "Speicher nicht verbunden" :
-                  detail.minV !== null || detail.maxV !== null ?
-                  "BMS meldet nur Min-/Max-Zellspannung\nKeine Einzelzellspannungen verfügbar" :
-                  "Keine Zellspannungen verfügbar"
+            text: !detail.online ? "Speicher nicht verbunden" : "Keine vollständigen Zellspannungsdaten verfügbar"
             color: "#91a6b8"; font.pixelSize: 13
         }
         Text {
-            x: 8; y: 104; width: 260; height: 13
+            x: 8; y: 104; width: detail.pageCount > 1 ? 308 : 452; height: 13
             color: "#91a6b8"; font.pixelSize: 9
             text: "Module: " + Fmt.format(detail.val(modules), 0, "") +
-                  "  ·  Zellen gemeldet: " + (detail.online ? detail.cells.length : "–")
+                  " · " + Fmt.format(detail.online && detail.battery ? detail.battery.capacityAh : null,0,"Ah") +
+                  (detail.cells.length ? " · Zellen: " + detail.cells.length : "")
         }
         Rectangle {
             visible: detail.pageCount > 1
@@ -202,8 +242,8 @@ Rectangle {
         Text {
             x: 8; y: 32; width: 452; height: 13
             text: "Strom: " + Fmt.signed(detail.val(current), 1, "A") +
-                  "   ·   BMS-Limits: " + Fmt.format(detail.val(chargeLimit), 0, "A") +
-                  " / " + Fmt.format(detail.val(dischargeLimit), 0, "A")
+                  "  ·  Ladestrom max. " + Fmt.format(detail.val(chargeLimit), 0, "A") +
+                  "  ·  Entladestrom max. " + Fmt.format(detail.val(dischargeLimit), 0, "A")
             color: "#a5b7c8"; font.pixelSize: 10; elide: Text.ElideRight
         }
     }

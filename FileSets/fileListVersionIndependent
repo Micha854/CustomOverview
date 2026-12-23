@@ -8,3 +8,7 @@
 /opt/victronenergy/gui/qml/CustomOverviewSolarSource.qml
 /opt/victronenergy/gui/qml/CustomOverviewDetailHeader.qml
 /opt/victronenergy/gui/qml/CustomOverviewMetric.qml
+/opt/victronenergy/gui/qml/CustomOverviewGridDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewLoadDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewGuardDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewStorageDetail.qml

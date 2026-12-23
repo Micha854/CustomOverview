@@ -35,6 +35,7 @@ OverviewPage {
     property var batteryRows: []
     property string detailKind: ""
     property string selectedBatteryUid: ""
+    property bool batteryFromStorage: false
     readonly property var selectedBattery: {
         for (var i = 0; i < batteryRows.length; i++)
             if (batteryRows[i] && batteryRows[i].entryUid === selectedBatteryUid)
@@ -43,12 +44,21 @@ OverviewPage {
     }
     function openBattery(b) {
         if (!b) return
+        batteryFromStorage = detailKind === "storage"
         selectedBatteryUid = b.entryUid
         detailKind = "battery"
     }
     function closeDetail() {
         detailKind = ""
         selectedBatteryUid = ""
+        batteryFromStorage = false
+    }
+    function dismissBattery() {
+        if (batteryFromStorage) {
+            detailKind = "storage"
+            selectedBatteryUid = ""
+            batteryFromStorage = false
+        } else closeDetail()
     }
     onActiveChanged: if (!active) closeDetail()
     property int batteryPage: 0
@@ -187,6 +197,8 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"
+                clickable: true
+                onActivated: root.detailKind = "grid"
                 caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
                 reading: Fmt.grouped(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
                 detail: "L1 " + Fmt.format(Fmt.number(root.sys.grid.powerL1), 0, "") +
@@ -196,6 +208,8 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "house"; caption: "VERBRAUCH"
+                clickable: true
+                onActivated: root.detailKind = "load"
                 reading: Fmt.grouped(root.loadPower, 0, "W")
                 detail: "AC-in " + Fmt.format(Fmt.number(root.sys.acInLoad.power), 0, "") +
                         " · AC-out " + Fmt.format(Fmt.number(root.sys.acOutLoad.power), 0, "") + " W"
@@ -314,19 +328,21 @@ OverviewPage {
                 }
             }
             Text {
-                x: 41; y: 3; width: 180; height: 11
+                x: 41; y: 3; width: 166; height: 11
                 color: "#91a6b8"; font.pixelSize: 9; text: "BATTERYGUARD"
             }
             Text {
-                x: 41; y: 14; width: 180; height: 15; color: guardCard.signalColor
+                x: 41; y: 14; width: 166; height: 15; color: guardCard.signalColor
                 font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight
                 text: root.guardHeadline()
             }
             Text {
-                x: 41; y: 29; width: 180; height: 12
+                x: 41; y: 29; width: 166; height: 12
                 color: "#a5b7c8"; font.pixelSize: 9; elide: Text.ElideRight
                 text: root.guardDescription()
             }
+            Text { x: 216; y: 10; width: 10; height: 22; text: "›"; font.pixelSize: 17; color: "#91a6b8" }
+            MouseArea { anchors.fill: parent; preventStealing: false; onClicked: root.detailKind = "guard" }
         }
 
         Rectangle {
@@ -357,6 +373,8 @@ OverviewPage {
                       "von " + Fmt.format(root.energy.capacity, 1, "kWh")
                 font.pixelSize: 9; color: "#91a6b8"
             }
+            Text { x: 216; y: 0; width: 10; height: 13; text: "›"; font.pixelSize: 15; color: "#91a6b8" }
+            MouseArea { anchors.fill: parent; preventStealing: false; onClicked: root.detailKind = "storage" }
         }
 
         Rectangle {
@@ -390,14 +408,19 @@ OverviewPage {
             anchors.fill: parent
             active: root.detailKind !== ""
             visible: active
-            sourceComponent: root.detailKind === "battery" ? batteryDetails : solarDetails
+            sourceComponent: root.detailKind === "battery" ? batteryDetails :
+                             root.detailKind === "solar" ? solarDetails :
+                             root.detailKind === "grid" ? gridDetails :
+                             root.detailKind === "load" ? loadDetails :
+                             root.detailKind === "guard" ? guardDetails :
+                             root.detailKind === "storage" ? storageDetails : null
         }
         Component {
             id: batteryDetails
             CustomOverviewBatteryDetail {
                 battery: root.selectedBattery
                 bridgeOnline: root.guardOnline
-                onDismissed: root.closeDetail()
+                onDismissed: root.dismissBattery()
             }
         }
         Component {
@@ -405,6 +428,52 @@ OverviewPage {
             CustomOverviewSolarDetail {
                 pvPower: root.pvPower
                 acPower: root.acPvPower
+                onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: gridDetails
+            CustomOverviewGridDetail {
+                totalPower: root.gridPower
+                phasePowers: [Fmt.number(root.sys.grid.powerL1), Fmt.number(root.sys.grid.powerL2), Fmt.number(root.sys.grid.powerL3)]
+                onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: loadDetails
+            CustomOverviewLoadDetail {
+                totalPower: root.loadPower
+                inputPower: Fmt.number(root.sys.acInLoad.power)
+                outputPower: Fmt.number(root.sys.acOutLoad.power)
+                // Use canonical systemcalc paths directly on this detail page.
+                VBusItem { id: loadL1; bind: "com.victronenergy.system/Ac/Consumption/L1/Power" }
+                VBusItem { id: loadL2; bind: "com.victronenergy.system/Ac/Consumption/L2/Power" }
+                VBusItem { id: loadL3; bind: "com.victronenergy.system/Ac/Consumption/L3/Power" }
+                phasePowers: [Fmt.number(loadL1), Fmt.number(loadL2), Fmt.number(loadL3)]
+                onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: guardDetails
+            CustomOverviewGuardDetail {
+                online: root.guardOnline
+                guardActive: root.guardActive
+                simulated: root.guardSimulated
+                status: root.guardStatus
+                gridStatus: root.gridStatus
+                reason: Fmt.text(reasonItem, "")
+                batteries: root.guardOnline ? root.batteryRows : []
+                onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: storageDetails
+            CustomOverviewStorageDetail {
+                bridgeOnline: root.guardOnline
+                batteries: root.guardOnline ? root.batteryRows : []
+                systemSoc: root.systemSoc
+                referenceVoltage: root.referenceVoltage
+                onBatteryRequested: function(battery) { root.openBattery(battery) }
                 onDismissed: root.closeDetail()
             }
         }

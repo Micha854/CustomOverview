@@ -1,4 +1,40 @@
-# CustomOverview v0.5
+# CustomOverview v0.6
+
+## Neu in v0.6 – Alle Kacheln interaktiv
+
+- Solar: 7/14/30 Reglertage, gestapelte MPPT-Balken in Gerätefarben,
+  antippbare Tagesbalken mit Aufteilung, aktueller und voriger Reglertag,
+  Zeitraum-Summe (inkl. aktuellem Tag), Durchschnitt und bester Tag.
+  Durchschnitt/Bestwert verwenden nur abgeschlossene, vollständig bekannte
+  Reglertage, ohne den aktuellen Tag. Lücken bleiben sichtbar; eine fehlende
+  Quelle wird nicht durch Null ersetzt. Die beiden vorhandenen Laderegler
+  liefern nachweislich Daten bis Index 29.
+- Die MPPTs besitzen keine verlässlich kalendertaggenaue Historie.
+  Das Datum ist deshalb mit ≈ markiert und anhand des GX-Datums und
+  des Reglerindex angenähert. Ein zurückgesetzter aktueller Reglertag
+  mit 0 kWh ist gültig; es erfolgt keine automatische Tagesverschiebung.
+  Für streng kalendertaggenaue Werte wäre eine andere Datenquelle
+  oder eine separate Aufzeichnung erforderlich.
+- Batterie: Zellwerte direkt am Balken, gemeldete niedrigste und höchste
+  Einzelzellen farblich hervorgehoben. Wenn keine Einzelzellen verfügbar
+  sind, aber Min/Max vorhanden sind, zeigt die Ansicht eine skalierte
+  Spanne mit echten Min-/Max-Werten und Differenz. Modulzahl, Ah sowie
+  eindeutig bezeichnete BMS-Lade-/Entladestromlimits bleiben sichtbar.
+- Netz: Phasenleistung aus SystemCalc, Spannung und Strom je Phase
+  von einem eindeutig erkannten, verbundenen Netzzähler. Keine feste
+  USB-Nummer. Bei mehreren Netzzählern oder fehlenden Daten bleiben
+  Spannung/Strom offen. Netzbezug positiv, Einspeisung negativ.
+- Verbrauch: AC-IN/AC-OUT und Gesamtverbrauch pro Phase, direkt aus
+  der SystemCalc-Live-Werten. Fehlende Pfade bleiben „–“.
+- BatteryGuard: Live-Status, Netzstatus, überwachte Systeme,
+  Auslösegrund, letzte Aktivierung, vorheriges Entladelimit und individuelle
+  Grenzwerte. Alle Werte stammen vom vorhandenen Statusdienst, nur lesend.
+- Gesamtspeicher: individuelle SOC-Balken, nominale Kapazität,
+  geschätzte Energie und Summe der echten Batterieleistungen. Aus
+  der Aufteilung kann eine weitere Batterie-Detailansicht geöffnet werden.
+  Aggregate und virtuelle Duplikate werden nicht zusätzlich gezählt.
+- Die neuen Detailansichten werden nur bei Bedarf geladen. Kein neuer
+  Dienst, keine Änderungen an BatteryGuard, BMS, ESS oder VRM.
 
 ## Neu in v0.5 – Interaktive Details
 
@@ -35,7 +71,7 @@ Zum Prüfen, ob ein Laderegler seine Tageshistorie liefert:
 ```sh
 for s in $(dbus -y | grep '^com\.victronenergy\.solarcharger\.'); do
     echo "$s"
-    for d in 0 1 2 3 4 5 6; do
+    for d in 0 1 7 13 29; do
         echo "Reglertag $d"
         dbus -y "$s" "/History/Daily/$d/Yield" GetValue
     done
@@ -94,15 +130,15 @@ bekannten realen Systeme, nicht unbekannte oder unregistrierte Geräte.
 Beispiel: zwei Speicher zu 200 Ah, 24 % und 56,7 %:
 19,2 kWh nominal und rund 7,75 kWh geschätzt.
 
-## Update von v0.4
+## Update von v0.5
 
 Inhalt des ZIP in das bestehende Repository übernehmen. Danach:
 
 ```sh
 git add -A
 git update-index --chmod=+x setup
-git commit -m "v0.5 Battery and Solar Details"
-git tag -a v0.5 -m "Battery and Solar Details"
+git commit -m "v0.6 Interactive Dashboard"
+git tag -a v0.6 -m "Interactive Dashboard"
 git push origin main --follow-tags
 ```
 
@@ -168,8 +204,8 @@ Entpacke das ZIP und führe im Ordner CustomOverview aus:
 git init -b main
 git add .
 git update-index --chmod=+x setup
-git commit -m "Initial release CustomOverview v0.5"
-git tag -a v0.5 -m "Battery and Solar Details"
+git commit -m "Initial release CustomOverview v0.6"
+git tag -a v0.6 -m "Interactive Dashboard"
 git remote add origin https://github.com/Micha854/CustomOverview.git
 git push -u origin main --follow-tags
 ```
