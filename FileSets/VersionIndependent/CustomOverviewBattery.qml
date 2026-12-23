@@ -6,95 +6,150 @@ Rectangle {
     id: card
     property var battery: null
     property bool bridgeOnline: false
-    property color accent: "#147c97"
-    property string prefix: battery && bridgeOnline && battery.available ? battery.service : ""
-    property bool online: prefix !== "" && Fmt.number(connected) === 1
-    property var charge: online && Fmt.validSoc(Fmt.number(soc)) ? Fmt.number(soc) : null
-    property var watts: online ? Fmt.number(power) : null
-    property var cap: online ? Fmt.number(capacity) : null
-    property var cellDelta: online ? Fmt.delta(Fmt.number(cellMin), Fmt.number(cellMax)) : null
-    radius: 5
-    color: "#1e2b37"
     property bool animate: false
+    property bool individualLimits: false
+    property real referenceVoltage: 48
+    property color accent: "#63b5ed"
+    readonly property string prefix: battery && bridgeOnline && battery.available ? battery.service : ""
+    readonly property bool online: prefix !== "" && battery && battery.liveConnected
+    readonly property var charge: online ? battery.liveSoc : null
+    readonly property var watts: online ? battery.livePower : null
+    readonly property var cap: online ? battery.capacityAh : null
+    readonly property var volts: online ? battery.liveVoltage : null
+    readonly property var energy: cap !== null && cap > 0 && volts !== null && volts >= 40 && volts <= 60 ?
+                                  cap * referenceVoltage / 1000 : null
+    readonly property var cellDelta: online ? Fmt.delta(Fmt.number(cellMin), Fmt.number(cellMax)) : null
+    readonly property color ringColor: !online || charge === null ? "#354655" :
+        battery.monitored && Fmt.validSoc(battery.resume) && charge < battery.resume ? "#e4ae65" : accent
     property real displayedSoc: charge === null ? 0 : charge
-    Behavior on displayedSoc { enabled: card.animate && card.charge !== null; NumberAnimation { duration: 350 } }
+    Behavior on displayedSoc {
+        enabled: card.animate && card.charge !== null
+        NumberAnimation { duration: 350; easing.type: Easing.OutCubic }
+    }
+
+    radius: 6
+    color: "#1e2b37"
     clip: true
 
     function field(path) { return prefix ? prefix + path : "" }
-
-    VBusItem { id: connected; bind: card.field("/Connected") }
-    VBusItem { id: soc; bind: card.field("/Soc") }
-    VBusItem { id: power; bind: card.field("/Dc/0/Power") }
-    VBusItem { id: voltage; bind: card.field("/Dc/0/Voltage") }
     VBusItem { id: current; bind: card.field("/Dc/0/Current") }
     VBusItem { id: temperature; bind: card.field("/Dc/0/Temperature") }
-    VBusItem { id: capacity; bind: card.field("/InstalledCapacity") }
     VBusItem { id: cellMin; bind: card.field("/System/MinCellVoltage") }
     VBusItem { id: cellMax; bind: card.field("/System/MaxCellVoltage") }
 
     Text {
-        x: 8; y: 5; width: parent.width - 70; height: 14
-        text: card.battery ? card.battery.label : "Kein Speicher erkannt"
-        font.pixelSize: 12; font.bold: true; color: "white"
-        elide: Text.ElideRight
+        x: 10; y: 4; width: parent.width - 80; height: 17
+        text: card.battery ? Fmt.shortBatteryName(card.battery.label, card.battery.productName) : "Kein Speicher erkannt"
+        font.pixelSize: 12; font.weight: Font.DemiBold
+        color: "#e5edf5"; elide: Text.ElideRight
     }
     Text {
-        x: parent.width - 60; y: 5; width: 52; height: 14
+        x: parent.width - 72; y: 5; width: 62; height: 15
         horizontalAlignment: Text.AlignRight
-        text: Fmt.format(card.cap, 0, "Ah")
-        font.pixelSize: 10; color: "#a5b7c8"
+        text: card.energy === null ? Fmt.format(card.cap, 0, "Ah") : Fmt.format(card.energy, 1, "kWh")
+        font.pixelSize: 10; color: "#91a6b8"
+        elide: Text.ElideRight
     }
 
+    // One small Canvas per ring, repainted only on SOC or colour changes.
+    // No continuous animation when the ring's SOC is stable.
     Item {
-        x: 10; y: 23; width: 64; height: 64
-        Repeater {
-            model: 60
-            Rectangle {
-                width: 3; height: 5; radius: 1
-                x: 30.5 + 27 * Math.sin(index * Math.PI / 30)
-                y: 29.5 - 27 * Math.cos(index * Math.PI / 30)
-                rotation: index * 6
-                color: card.charge !== null && index < card.displayedSoc * 0.6 ?
-                    (card.battery && card.battery.monitored && card.battery.resume !== null && card.charge < card.battery.resume ? "#e8ad60" : card.accent) : "#354655"
+        x: 10; y: 24; width: 84; height: 84
+        Canvas {
+            id: ring
+            anchors.fill: parent
+            renderTarget: Canvas.Image
+            antialiasing: true
+            onPaint: {
+                var ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                ctx.lineWidth = 5
+                ctx.lineCap = "round"
+                ctx.strokeStyle = "#354655"
+                ctx.beginPath()
+                ctx.arc(42, 42, 36, 0, Math.PI * 2, false)
+                ctx.stroke()
+                if (card.charge !== null && card.displayedSoc > 0) {
+                    ctx.strokeStyle = card.ringColor
+                    ctx.beginPath()
+                    ctx.arc(42, 42, 36, -Math.PI / 2,
+                            -Math.PI / 2 + Math.PI * 2 * Math.min(100, card.displayedSoc) / 100, false)
+                    ctx.stroke()
+                }
+            }
+            onAvailableChanged: if (available) requestPaint()
+            Connections {
+                target: card
+                function onDisplayedSocChanged() { ring.requestPaint() }
+                function onChargeChanged() { ring.requestPaint() }
+                function onRingColorChanged() { ring.requestPaint() }
+                function onAnimateChanged() { if (card.animate) ring.requestPaint() }
             }
         }
-        Text { anchors.centerIn: parent; color: "#edf4fa"; font.pixelSize: 15; text: Fmt.format(card.charge, 1, "%") }
+        Text {
+            x: 9; y: 23; width: 66; height: 28
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            text: Fmt.format(card.charge, 1, "")
+            font.pixelSize: 22; fontSizeMode: Text.Fit; minimumPixelSize: 14
+            font.weight: Font.DemiBold; color: "#f1f5f9"
+        }
+        Text {
+            x: 0; y: 50; width: parent.width; height: 14
+            horizontalAlignment: Text.AlignHCenter
+            text: card.charge === null ? "" : "%"
+            font.pixelSize: 11; color: "#91a6b8"
+        }
+    }
+
+    Text {
+        x: 108; y: 24; width: parent.width - 118; height: 29
+        color: "#f1f5f9"; font.pixelSize: 21; font.weight: Font.DemiBold
+        fontSizeMode: Text.Fit; minimumPixelSize: 13
+        text: Fmt.signed(card.watts, 0, "W")
     }
     Text {
-        x: 80; y: 30; width: parent.width - 88; height: 17
-        color: "white"; font.bold: true; font.pixelSize: 16
-        horizontalAlignment: Text.AlignHCenter
-        text: Fmt.signed(card.watts, 0, "W") +
-              (card.watts === null ? "" : (card.watts > 0 ? "  Laden" : (card.watts < 0 ? "  Entladen" : "  Ruhe")))
-        fontSizeMode: Text.Fit; minimumPixelSize: 10
+        x: 108; y: 53; width: parent.width - 118; height: 13
+        color: "#91a6b8"; font.pixelSize: 10
+        text: !card.online ? "Nicht verfügbar" : card.watts === null ? "–" :
+              card.watts > 5 ? "Laden" : card.watts < -5 ? "Entladen" : "Ruhezustand"
     }
     Text {
-        x: 80; y: 51; width: parent.width - 88; height: 15
-        color: "#a5b7c8"; font.pixelSize: 11
-        horizontalAlignment: Text.AlignHCenter
-        text: Fmt.format(card.online ? Fmt.number(voltage) : null, 2, "V") + "  ·  " +
-              Fmt.signed(card.online ? Fmt.number(current) : null, 1, "A")
-    }
-    Rectangle { x: 8; y: 88; width: parent.width - 16; height: 1; color: "#354655" }
-    Text {
-        x: 8; y: 90; width: parent.width / 2 - 8; height: 12
-        color: "white"; font.pixelSize: 10
-        text: "Δ Zelle " + Fmt.format(card.cellDelta, 0, "mV")
-        elide: Text.ElideRight
+        x: 108; y: 70; width: 60; height: 14
+        text: "Spannung"; color: "#a5b7c8"; font.pixelSize: 10
     }
     Text {
-        x: parent.width / 2; y: 90; width: parent.width / 2 - 8; height: 12
+        x: 165; y: 70; width: parent.width - 175; height: 14
+        horizontalAlignment: Text.AlignRight; text: Fmt.format(card.volts, 2, "V")
+        font.pixelSize: 11; color: "#e5edf5"; fontSizeMode: Text.Fit; minimumPixelSize: 9
+    }
+    Text {
+        x: 108; y: 85; width: 56; height: 13
+        text: "Strom"; color: "#a5b7c8"; font.pixelSize: 10
+    }
+    Text {
+        x: 165; y: 85; width: parent.width - 175; height: 13
         horizontalAlignment: Text.AlignRight
-        color: "white"; font.pixelSize: 10
-        text: "Temp. " + Fmt.format(card.online ? Fmt.number(temperature) : null, 1, "°C")
+        text: Fmt.signed(card.online ? Fmt.number(current) : null, 1, "A")
+        font.pixelSize: 11; color: "#e5edf5"; fontSizeMode: Text.Fit; minimumPixelSize: 9
+    }
+    Text {
+        x: 108; y: 99; width: parent.width - 118; height: 11
+        text: !card.online ? "" : !card.battery.monitored ? "Nicht überwacht" :
+            card.individualLimits ? Fmt.format(card.battery.minimum, 0, "%") + " / " + Fmt.format(card.battery.resume, 0, "%") : ""
+        color: "#91a6b8"; font.pixelSize: 9; elide: Text.ElideRight
+    }
+    Rectangle { x: 10; y: 110; width: parent.width - 20; height: 1; color: "#354655" }
+    Text {
+        x: 10; y: 115; width: parent.width / 2 - 10; height: 13
+        color: "#a5b7c8"; font.pixelSize: 10
+        text: "Δ Zelle: " + Fmt.format(card.cellDelta, 0, "mV")
         elide: Text.ElideRight
     }
     Text {
-        x: 8; y: 101; width: parent.width - 16; height: 10
-        text: !card.battery || !card.online ? "Nicht verfügbar" :
-              (!card.battery.monitored ? "Nicht überwacht" :
-               "Schutz / Freigabe: " + Fmt.format(card.battery.minimum, 0, "%") + " / " +
-               Fmt.format(card.battery.resume, 0, "%"))
-        color: "#a5b7c8"; font.pixelSize: 9; elide: Text.ElideRight
+        x: parent.width / 2; y: 115; width: parent.width / 2 - 10; height: 13
+        horizontalAlignment: Text.AlignRight
+        color: "#a5b7c8"; font.pixelSize: 10
+        text: Fmt.format(card.online ? Fmt.number(temperature) : null, 1, "°C")
+        elide: Text.ElideRight
     }
 }

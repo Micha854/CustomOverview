@@ -1,12 +1,64 @@
-## v0.2 – Modern Dark
-
-Dunkle Karten, animierte SOC-Ringe und dezente Flussindikatoren (25 Hz, nur bei aktiver Übersicht). Die Datenanbindung bleibt unverändert. Flussindikatoren zeigen einzelne Leistungsrichtungen, keine gemessenen Punkt-zu-Punkt-Flüsse. QML-Laufzeittest auf Venus OS erforderlich.
-
-# CustomOverview v0.1
+# CustomOverview v0.3
 
 Eine zusätzliche, eigenständige Energieübersicht für die klassische Venus OS GUI v1.
 Die beiden vorhandenen Übersichten bleiben erhalten. Die dritte Seite wird über
 die normale Übersichts-Navigation erreicht.
+
+## Neu in v0.3 – Compact Dark
+
+- Größere, durchgehende SOC-Ringe mit separatem Prozentzeichen und
+  animiertem SOC-Bogen.
+- Spannung und Strom in separaten, rechtsbündigen Zeilen.
+- Kompakte BatteryGuard-Karte und neue Gesamtspeicher-Karte.
+- Bei identischen Schutzgrenzen zeigt BatteryGuard die Werte einmal.
+  Unterschiedliche Grenzen werden weiterhin in jeder betroffenen
+  Batterie-Karte angegeben (Schutz / Freigabe).
+- Fünf gerichtete Energieflusszweige; Richtung und Geschwindigkeit
+  entsprechen den verfügbaren Leistungswerten (ab mehr als 5 W).
+  Die Verbindungsleiste zeigt die gemeinsame Energiebilanz, aber keine
+  separat gemessenen Punkt-zu-Punkt-Flüsse.
+- Flussindikatoren aktualisieren mit 25 Hz und nur bei sichtbarer,
+  aktiver Übersicht und mindestens einem fließenden Leistungswert.
+  SOC-Ringe animieren nur bei Änderungen.
+
+### Berechnung der Energieschätzung
+
+Die Gesamtkapazität wird aus der installierten Kapazität aller über
+BatteryGuard erkannten und verfügbaren realen Speichersysteme berechnet,
+ohne virtuelle Batterie oder Aggregator doppelt zu zählen. Pro Batterie
+gilt Kapazität in Ah × 48 V / 1000 = nominale kWh. Geschätzte gespeicherte
+Energie = Summe der nominalen kWh × jeweiligem Batterie-SOC / 100.
+Die 48 V entsprechen der Nominalspannung der hier vorhandenen 15S-LiFePO4-
+Speicher (15 × 3,2 V). Das ist ausdrücklich keine nutzbare Restenergie und
+keine Messung des Energieinhalts. ESS-SOC kommt unverändert vom Venus OS,
+daher können die Prozentanzeige und die Energieschätzung voneinander abweichen.
+
+Die Schätzung ist für diese 48-V-Anlage ausgelegt: Jeder erfasste reale
+Speicher muss online sein, eine positive installierte Kapazität und
+eine plausible aktuelle Spannung von 40 bis 60 V melden. Doppelte
+Servicekennungen oder fehlende Angaben verhindern eine irreführende
+Teilsumme. Eine fehlende SOC-Angabe verhindert die Restenergie-Schätzung,
+nicht die nominale Kapazität. Andere Batterie-Nennspannungen sind nicht
+automatisch kalibriert. Die Schätzung umfasst die von BatteryGuard
+bekannten realen Systeme, nicht unbekannte oder unregistrierte Geräte.
+
+Beispiel: zwei Speicher zu 200 Ah, 24 % und 56,7 %:
+19,2 kWh nominal und rund 7,75 kWh geschätzt.
+
+## Update von v0.2
+
+Inhalt des ZIP in das bestehende Repository übernehmen. Danach:
+
+```sh
+git add -A
+git update-index --chmod=+x setup
+git commit -m "v0.3 Compact Dark"
+git tag -a v0.3 -m "Compact Dark - größere SOC-Ringe und Gesamtspeicher"
+git push origin main --follow-tags
+```
+
+Danach das Paket im PackageManager wie gewohnt herunterladen/installieren.
+Bereits bestehende Git-Tags nicht verschieben oder überschreiben.
 
 ## Anzeige
 
@@ -67,9 +119,10 @@ Entpacke das ZIP und führe im Ordner CustomOverview aus:
 git init -b main
 git add .
 git update-index --chmod=+x setup
-git commit -m "Initial release CustomOverview v0.1"
+git commit -m "Initial release CustomOverview v0.3"
+git tag -a v0.3 -m "Compact Dark"
 git remote add origin https://github.com/Micha854/CustomOverview.git
-git push -u origin main
+git push -u origin main --follow-tags
 ```
 
 Wenn Git noch keine Autorenidentität kennt, zuerst lokal im Repository

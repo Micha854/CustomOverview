@@ -14,14 +14,14 @@ Rectangle {
         elide: Text.ElideRight
     }
     Text {
-        x: 6; y: 15; width: parent.width - 12; height: 30
+        x: 6; y: 14; width: parent.width - 12; height: 25
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
         text: tile.reading
-        font.bold: true; font.pixelSize: 26; fontSizeMode: Text.Fit; minimumPixelSize: 16
+        font.weight: Font.DemiBold; font.pixelSize: 23; fontSizeMode: Text.Fit; minimumPixelSize: 16
         color: "white"
     }
     Text {
-        x: 5; y: 45; width: parent.width - 10; height: 11
+        x: 5; y: 39; width: parent.width - 10; height: 11
         text: tile.detail
         font.pixelSize: 9
         horizontalAlignment: Text.AlignHCenter

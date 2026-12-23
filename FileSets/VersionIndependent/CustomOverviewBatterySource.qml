@@ -22,6 +22,21 @@ Item {
     property var minimum: Fmt.number(minSoc)
     property var resume: Fmt.number(resumeSoc)
 
+    // Read each physical device once, including entries not on the visible page.
+    property string livePrefix: physical && available ? service : ""
+    readonly property bool liveConnected: livePrefix !== "" && Fmt.number(liveConnection) === 1
+    readonly property var liveSoc: liveConnected && Fmt.validSoc(Fmt.number(liveCharge)) ? Fmt.number(liveCharge) : null
+    readonly property var capacityAh: liveConnected ? Fmt.number(liveCapacity) : null
+    readonly property var liveVoltage: liveConnected ? Fmt.number(liveVolts) : null
+    readonly property var livePower: liveConnected ? Fmt.number(liveWatts) : null
+
+    function field(path) { return livePrefix ? livePrefix + path : "" }
+    VBusItem { id: liveConnection; bind: src.field("/Connected") }
+    VBusItem { id: liveCharge; bind: src.field("/Soc") }
+    VBusItem { id: liveCapacity; bind: src.field("/InstalledCapacity") }
+    VBusItem { id: liveVolts; bind: src.field("/Dc/0/Voltage") }
+    VBusItem { id: liveWatts; bind: src.field("/Dc/0/Power") }
+
     VBusItem { id: deviceName; bind: src.entryUid ? [src.entryUid, "/Name"] : "" }
     VBusItem { id: product; bind: src.entryUid ? [src.entryUid, "/Product"] : "" }
     VBusItem { id: serviceItem; bind: src.entryUid ? [src.entryUid, "/Service"] : "" }

@@ -24,6 +24,14 @@ OverviewPage {
                                                (acPvPower === null ? 0 : acPvPower)
     readonly property var systemSoc: Fmt.validSoc(Fmt.number(sys.battery.soc)) ? Fmt.number(sys.battery.soc) : null
 
+    // 15S LiFePO4 parallel installation: 48 V nominal reference.
+    readonly property real referenceVoltage: 48
+    readonly property var energy: Fmt.energyTotals(guardOnline ? batteryRows : [], referenceVoltage)
+    readonly property var sharedLimits: Fmt.commonLimits(batteryRows)
+    readonly property bool flowRunning: active && visible &&
+        (Fmt.flowActive(gridPower) || Fmt.flowActive(loadPower) || Fmt.flowActive(pvPower) ||
+         Fmt.flowActive(firstBattery ? firstBattery.livePower : null) ||
+         Fmt.flowActive(secondBattery ? secondBattery.livePower : null))
     property var batteryRows: []
     property int batteryPage: 0
     readonly property int pageCount: Math.max(1, Math.ceil(batteryRows.length / 2))
@@ -107,40 +115,40 @@ OverviewPage {
     Timer {
         interval: 8000
         repeat: true
-        running: root.active && root.pageCount > 1
+        running: root.active && root.visible && root.pageCount > 1
         onTriggered: root.batteryPage = (root.batteryPage + 1) % root.pageCount
     }
     Timer {
         interval: 30000
         repeat: true
-        running: root.active
+        running: root.active && root.visible
         triggeredOnStart: true
         onTriggered: root.clockText = Qt.formatDateTime(new Date(), "dd.MM.yyyy  hh:mm")
     }
 
     function guardHeadline() {
-        if (!guardOnline || guardActive === null) return "BATTERYGUARD · NICHT VERFÜGBAR"
-        if (guardActive === 1) return "BATTERYGUARD · ENTLADESCHUTZ AKTIV"
-        if (guardSimulated === 1) return "BATTERYGUARD · SIMULATION"
-        return "BATTERYGUARD · " + guardStatus.toUpperCase()
+        if (!guardOnline || guardActive === null) return "Nicht verfügbar"
+        if (guardActive === 1) return "Entladeschutz aktiv"
+        if (guardSimulated === 1) return "Simulation"
+        return guardStatus
     }
     function guardDescription() {
-        if (!guardOnline || guardActive === null) return "Kein aktueller Status vom Schutzdienst"
-        var raw = Fmt.text(detailItem, "")
+        if (!guardOnline || guardActive === null) return "Kein aktueller Status"
         if (guardActive === 1 && /Inselbetrieb|Netzverlust/.test(gridStatus))
-            return "Schutzstatus aktiv · " + gridStatus
-        if (guardActive === 1 && raw.indexOf("waiting for resume SOC") >= 0)
-            return "Warte auf Wiederfreigabe-SOC"
-        if (guardActive === 1) {
-            var why = Fmt.text(reasonItem, "")
-            if (why) return "Auslöser: " + why
-        }
-        return guardStatus
+            return gridStatus
+        // The pair is shown once only when all monitored devices agree.
+        // Individual limits stay on each battery card in the mixed case.
+        if (sharedLimits)
+            return "Schutz " + Fmt.format(sharedLimits.minimum, 0, "%") +
+                   " · Freigabe " + Fmt.format(sharedLimits.resume, 0, "%")
+        for (var i = 0; i < batteryRows.length; i++)
+            if (batteryRows[i] && batteryRows[i].monitored) return "Individuelle SOC-Grenzen"
+        return "Keine überwachten Speicher"
     }
 
     Rectangle {
         anchors.fill: parent
-        color: "#101820"
+        color: "#111922"
     }
 
     // Classic overview Loader uses 480 x 272; scale uniformly if the host
@@ -153,9 +161,9 @@ OverviewPage {
         transformOrigin: Item.Center
 
         Row {
-            x: 6; y: 6; width: 468; height: 58; spacing: 5
+            x: 6; y: 6; width: 468; height: 51; spacing: 6
             CustomOverviewPower {
-                width: (parent.width - 10) / 3; height: parent.height
+                width: (parent.width - 12) / 3; height: parent.height
                 color: "#1e2b37"
                 caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
                 reading: Fmt.format(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
@@ -164,14 +172,14 @@ OverviewPage {
                         "  L3 " + Fmt.format(Fmt.number(root.sys.grid.powerL3), 0, "") + " W"
             }
             CustomOverviewPower {
-                width: (parent.width - 10) / 3; height: parent.height
-                color: "#1e2b37"; caption: "AC-VERBRAUCH"
+                width: (parent.width - 12) / 3; height: parent.height
+                color: "#1e2b37"; caption: "VERBRAUCH"
                 reading: Fmt.format(root.loadPower, 0, "W")
                 detail: "AC-in " + Fmt.format(Fmt.number(root.sys.acInLoad.power), 0, "") +
                         " · AC-out " + Fmt.format(Fmt.number(root.sys.acOutLoad.power), 0, "") + " W"
             }
             CustomOverviewPower {
-                width: (parent.width - 10) / 3; height: parent.height
+                width: (parent.width - 12) / 3; height: parent.height
                 color: "#1e2b37"; caption: "PV-ERZEUGUNG"
                 reading: Fmt.format(root.pvPower, 0, "W")
                 detail: "DC " + Fmt.format(root.dcPvPower, 0, "") + " · AC " +
@@ -179,101 +187,170 @@ OverviewPage {
             }
         }
 
+        // A shared neutral bus with directional indicators on each branch.
+        // No arbitrary source-to-destination power allocation.
         Item {
-            x: 6; y: 64; width: 468; height: 22
-            property real phase: 0
-            Timer { interval: 40; repeat: true; running: root.active && root.visible
-                onTriggered: parent.phase = (parent.phase + 0.025) % 1 }
-            Repeater {
-                model: 3
-                delegate: Item {
-                    x: 76 + index * 157; width: 1; height: 22
-                    property var watts: index === 0 ? root.gridPower : index === 1 ? root.loadPower : root.pvPower
-                    property bool outward: index === 1 || (index === 0 && watts !== null && watts < 0)
-                    Rectangle { width: 1; height: 11; color: "#38566d" }
-                    Rectangle { width: 4; height: 4; radius: 2; x: -1.5
-                        visible: parent.watts !== null && Math.abs(parent.watts) > 5
-                        y: 1 + 8 * (parent.outward ? 1 - parent.parent.phase : parent.parent.phase)
-                        color: "#83c8f4" }
+            id: flows
+            x: 6; y: 57; width: 468; height: 17
+            Rectangle { x: 76; y: 8; width: 316; height: 1; color: "#354d60" }
+            Timer {
+                interval: 40; repeat: true; running: root.flowRunning
+                onTriggered: {
+                    for (var i = 0; i < branchRows.count; i++) {
+                        var branch = branchRows.itemAt(i)
+                        if (branch && Fmt.flowActive(branch.watts))
+                            branch.phase = (branch.phase + Fmt.flowStep(branch.watts)) % 1
+                    }
                 }
             }
-            Rectangle { x: 76; y: 11; width: 314; height: 1; color: "#38566d" }
+            Repeater {
+                id: branchRows
+                model: 5
+                delegate: Item {
+                    id: branch
+                    x: index === 0 ? 76 : index === 1 ? 234 : index === 2 ? 392 :
+                       index === 3 ? 115.5 : 352.5
+                    y: index < 3 ? 0 : 8
+                    width: 1; height: 9
+                    property var watts: index === 0 ? root.gridPower :
+                        index === 1 ? root.loadPower : index === 2 ? root.pvPower :
+                        index === 3 ? (root.firstBattery ? root.firstBattery.livePower : null) :
+                                      (root.secondBattery ? root.secondBattery.livePower : null)
+                    property bool down: index === 0 ? watts > 0 : index === 1 ? watts < 0 :
+                                        index === 2 ? watts > 0 : watts > 0
+                    property real phase: 0
+                    Rectangle {
+                        width: 1; height: parent.height
+                        color: Fmt.flowActive(branch.watts) ? "#5b9ec6" : "#354d60"
+                    }
+                    Rectangle {
+                        x: -1.5; width: 4; height: 4; radius: 2
+                        visible: Fmt.flowActive(branch.watts)
+                        y: (branch.down ? branch.phase : 1 - branch.phase) * (branch.height - 4)
+                        color: "#9ad7ff"
+                    }
+                }
+            }
         }
 
         Row {
-            x: 6; y: 86; width: 468; height: 112; spacing: 5
+            x: 6; y: 74; width: 468; height: 131; spacing: 6
             CustomOverviewBattery {
-                width: (parent.width - 5) / 2; height: parent.height
+                width: (parent.width - 6) / 2; height: parent.height
                 battery: root.firstBattery
                 bridgeOnline: root.guardOnline
                 accent: "#63b5ed"
                 animate: root.active && root.visible
+                individualLimits: root.sharedLimits === null
+                referenceVoltage: root.referenceVoltage
             }
             CustomOverviewBattery {
-                width: (parent.width - 5) / 2; height: parent.height
+                width: (parent.width - 6) / 2; height: parent.height
                 battery: root.secondBattery
                 bridgeOnline: root.guardOnline
                 accent: "#63b5ed"
                 animate: root.active && root.visible
+                individualLimits: root.sharedLimits === null
+                referenceVoltage: root.referenceVoltage
             }
         }
 
         Rectangle {
-            x: 6; y: 203; width: 468; height: 43; radius: 5
+            id: guardCard
+            x: 6; y: 211; width: 231; height: 43; radius: 5
             color: "#1e2b37"
-            property color signalColor: !root.guardOnline || root.guardActive === null ? "#91a6b8" : root.guardActive === 1 || root.guardSimulated === 1 ? "#e8ad60" : root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
-            // Status symbol built from Qt primitives, no external assets.
+            property color signalColor: !root.guardOnline || root.guardActive === null ? "#91a6b8" :
+                root.guardActive === 1 || root.guardSimulated === 1 ? "#e4ae65" :
+                root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
             Rectangle {
-                id: guardSymbol; x: 8; y: 7; width: 30; height: 30; radius: 15
-                color: "transparent"; border.width: 1; border.color: parent.signalColor
-                SequentialAnimation on opacity { running: root.active && root.visible && root.guardOnline && root.guardActive === 1; loops: Animation.Infinite; NumberAnimation { to: 0.55; duration: 900 } NumberAnimation { to: 1; duration: 900 } onRunningChanged: if (!running) guardSymbol.opacity = 1 }
+                id: guardSymbol
+                x: 8; y: 9; width: 25; height: 25; radius: 12.5
+                color: "transparent"; border.width: 1; border.color: guardCard.signalColor
+                SequentialAnimation on opacity {
+                    running: root.active && root.visible && root.guardOnline && root.guardActive === 1
+                    loops: Animation.Infinite
+                    NumberAnimation { to: 0.6; duration: 900 }
+                    NumberAnimation { to: 1; duration: 900 }
+                    onRunningChanged: if (!running) guardSymbol.opacity = 1
+                }
                 Text {
                     anchors.centerIn: parent
                     text: !root.guardOnline || root.guardActive === null ? "?" :
                           root.guardActive === 1 ? "!" : root.guardSimulated === 1 ? "~" :
                           root.guardStatus === "Normalbetrieb" ? "✓" : "–"
-                    color: parent.parent.signalColor; font.pixelSize: 20; font.bold: true
+                    color: guardCard.signalColor; font.pixelSize: 15; font.weight: Font.DemiBold
                 }
             }
             Text {
-                x: 47; y: 5; width: 324; height: 17; color: parent.signalColor
-                font.pixelSize: 13; font.bold: true; elide: Text.ElideRight
+                x: 41; y: 3; width: 180; height: 11
+                color: "#91a6b8"; font.pixelSize: 9; text: "BATTERYGUARD"
+            }
+            Text {
+                x: 41; y: 14; width: 180; height: 15; color: guardCard.signalColor
+                font.pixelSize: 12; font.weight: Font.DemiBold; elide: Text.ElideRight
                 text: root.guardHeadline()
             }
             Text {
-                x: 47; y: 23; width: 324; height: 15
-                color: "#ffffff"; font.pixelSize: 11; elide: Text.ElideRight
+                x: 41; y: 29; width: 180; height: 12
+                color: "#a5b7c8"; font.pixelSize: 9; elide: Text.ElideRight
                 text: root.guardDescription()
             }
-            Rectangle { x: 381; y: 7; height: 34; width: 1; color: "#354655" }
+        }
+
+        Rectangle {
+            x: 243; y: 211; width: 231; height: 43; radius: 5
+            color: "#1e2b37"
             Text {
-                x: 387; y: 4; width: 74; height: 13
-                horizontalAlignment: Text.AlignHCenter; color: "#ffffff"
-                font.pixelSize: 10; text: "ESS-SOC"
+                x: 10; y: 3; width: parent.width - 20; height: 11
+                text: "GESAMTSPEICHER · ESS-SOC"
+                font.pixelSize: 9; color: "#91a6b8"
             }
             Text {
-                x: 385; y: 17; width: 78; height: 24
-                horizontalAlignment: Text.AlignHCenter; color: "white"
-                font.pixelSize: 23; font.bold: true; fontSizeMode: Text.Fit; minimumPixelSize: 12
+                x: 10; y: 15; width: 94; height: 25
                 text: Fmt.format(root.systemSoc, 1, "%")
+                font.pixelSize: 20; font.weight: Font.DemiBold
+                fontSizeMode: Text.Fit; minimumPixelSize: 13; color: "#f1f5f9"
+            }
+            Text {
+                x: 106; y: 14; width: parent.width - 116; height: 15
+                horizontalAlignment: Text.AlignRight
+                text: root.energy.stored === null ? "–" : "≈ " + Fmt.format(root.energy.stored, 2, "kWh")
+                font.pixelSize: 12; color: "#e5edf5"
+                fontSizeMode: Text.Fit; minimumPixelSize: 10
+            }
+            Text {
+                x: 106; y: 29; width: parent.width - 116; height: 12
+                horizontalAlignment: Text.AlignRight
+                text: root.energy.capacity === null ? "Kapazität: –" :
+                      "von " + Fmt.format(root.energy.capacity, 1, "kWh")
+                font.pixelSize: 9; color: "#91a6b8"
+            }
+        }
+
+        Rectangle {
+            x: 6; y: 261; width: 90; height: 4; radius: 2; color: "#354655"
+            Rectangle {
+                width: root.systemSoc === null ? 0 : parent.width * root.systemSoc / 100
+                height: parent.height; radius: 2; color: "#63b5ed"
             }
         }
         Text {
-            x: 7; y: 250; width: 190; height: 16
+            x: 104; y: 256; width: 175; height: 14
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#91a6b8"
-            text: "SOC-Abweichung: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "PP")
+            font.pixelSize: 9; color: "#91a6b8"
+            text: "SOC-Differenz: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "PP")
         }
         Text {
-            x: 197; y: 250; width: 86; height: 16
+            x: 279; y: 256; width: 66; height: 14
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#91a6b8"
+            font.pixelSize: 8; color: "#91a6b8"
             text: root.pageCount > 1 ? "Speicher " + (root.batteryPage + 1) + "/" + root.pageCount : ""
         }
         Text {
-            x: 284; y: 250; width: 189; height: 16
+            x: 345; y: 256; width: 129; height: 14
             horizontalAlignment: Text.AlignRight; verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 10; color: "#91a6b8"; text: root.clockText
+            font.pixelSize: 9; color: "#91a6b8"; text: root.clockText
+            elide: Text.ElideRight
         }
     }
 }

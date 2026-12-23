@@ -51,3 +51,52 @@ function guardColor(online, active, simulated, status) {
     if (active === 0 && simulated === 0 && status === "Normalbetrieb") return "#24634d"
     return "#586876"
 }
+
+// Nominal energy estimate for the parallel 48 V (15S LiFePO4) installation.
+// Refuse the estimate if a device is offline, ambiguous, duplicated, or
+// outside the 48 V voltage class. No guessed or silently partial totals.
+function energyTotals(rows, referenceVoltage) {
+    var unavailable = {capacity: null, stored: null}
+    if (!rows || rows.length === 0 || referenceVoltage !== 48)
+        return unavailable
+    var full = 0, stored = 0, completeSoc = true, seen = {}
+    for (var i = 0; i < rows.length; i++) {
+        var b = rows[i]
+        if (!b || !b.physical || !b.liveConnected || !serviceName(b.service) ||
+            seen[b.service] || typeof b.capacityAh !== "number" ||
+            !isFinite(b.capacityAh) || b.capacityAh <= 0 ||
+            typeof b.liveVoltage !== "number" || !isFinite(b.liveVoltage) ||
+            b.liveVoltage < 40 || b.liveVoltage > 60)
+            return unavailable
+        seen[b.service] = true
+        var energy = b.capacityAh * referenceVoltage / 1000
+        full += energy
+        if (!validSoc(b.liveSoc)) completeSoc = false
+        else stored += energy * b.liveSoc / 100
+    }
+    return {capacity: full, stored: completeSoc ? stored : null}
+}
+function shortBatteryName(label, product) {
+    // Preserve user-defined names except for the two recognisable installations.
+    if (/pylon/i.test(product) && /^Pylon Speicher(?: 9[,.]6\s*kWh)?$/i.test(label)) return "Pylontech"
+    if (/daly/i.test(product) && /^DIY Speicher(?: 9[,.]6\s*kWh)?$/i.test(label)) return "DIY Speicher"
+    return label || "Batterie"
+}
+function commonLimits(rows) {
+    var min = null, resume = null, count = 0
+    for (var i = 0; i < rows.length; i++) {
+        var b = rows[i]
+        if (!b || !b.monitored) continue
+        if (!validSoc(b.minimum) || !validSoc(b.resume)) return null
+        if (count && (b.minimum !== min || b.resume !== resume)) return null
+        min = b.minimum; resume = b.resume; count++
+    }
+    return count ? {minimum: min, resume: resume} : null
+}
+function flowActive(watts) {
+    return typeof watts === "number" && isFinite(watts) && Math.abs(watts) > 5
+}
+function flowStep(watts) {
+    if (!flowActive(watts)) return 0
+    return 0.021 + 0.039 * Math.min(Math.abs(watts) / 3000, 1)
+}
