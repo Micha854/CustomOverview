@@ -83,10 +83,27 @@ class PackageTests(unittest.TestCase):
         storage = (ui / "CustomOverviewStorageDetail.qml").read_text()
         self.assertIn("Fmt.energyTotals", storage)
         self.assertIn("Fmt.signedTotal", storage)
+        mppt = (ui / "CustomOverviewMpptDetail.qml").read_text()
+        self.assertIn("CustomOverviewMpptDetail", solar)
+        self.assertIn("onDismissed: detail.mpptUid", solar)
+        self.assertIn("detail.chosenSource.days", solar)
+        self.assertNotIn("ttyUSB", mppt)
+        for path in ("/Yield/Power", "/Pv/V", "/Pv/I", "/Dc/0/Voltage", "/Dc/0/Current", "/State", "/ErrorCode", "/History/Daily/0/MaxPower"):
+            self.assertIn(path, mppt)
+        self.assertIn("Fmt.pvCurrent", mppt)
+        self.assertIn("Fmt.phaseFraction", (ui / "CustomOverviewLoadDetail.qml").read_text())
+        self.assertIn("Fmt.gridColor", grid)
+        self.assertIn("Fmt.guardReason", guard)
+        self.assertIn("Fmt.limitText", guard)
 
     def test_read_only(self):
         for file in (FS / "VersionIndependent").glob("*"):
             content = file.read_text()
+            # Only this read-only display binding may reference the ESS setting.
+            allowed = 'VBusItem { id: essLimit; bind: "com.victronenergy.settings/Settings/CGwacs/MaxDischargePower" }'
+            if file.name == "CustomOverviewGuardDetail.qml":
+                self.assertEqual(content.count(allowed), 1)
+                content = content.replace(allowed, "")
             for forbidden in ("SetValue", "setValue(", "MaxDischargePower", "AddSettings"):
                 self.assertNotIn(forbidden, content)
         self.assertFalse((ROOT / "services").exists())

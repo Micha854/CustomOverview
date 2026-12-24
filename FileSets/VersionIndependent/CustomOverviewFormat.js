@@ -195,3 +195,66 @@ function signedTotal(rows) {
     }
     return total
 }
+
+// Shared dashboard colours; an orange SOC denotes a configured threshold,
+// not necessarily an active BatteryGuard hold.
+function socColor(soc, monitored, resume, watts) {
+    if (!validSoc(soc)) return "#91a6b8"
+    if (monitored && validSoc(resume) && soc < resume) return "#e4ae65"
+    return watts > 5 ? "#78c6a1" : "#63b5ed"
+}
+function aggregateSocColor(soc, limits, watts) {
+    return socColor(soc, !!limits, limits ? limits.resume : null, watts)
+}
+function gridColor(watts) {
+    if (!flowActive(watts)) return "#91a6b8"
+    return watts > 0 ? "#e4ae65" : "#78c6a1"
+}
+function flowColor(index, watts) {
+    if (!flowActive(watts)) return "#354d60"
+    if (index === 0) return gridColor(watts)
+    if (index === 1) return "#63b5ed"
+    return watts > 0 ? "#78c6a1" : "#e4ae65"
+}
+function phaseFraction(watts, phases) {
+    if (typeof watts !== "number" || !isFinite(watts)) return 0
+    var max = 0
+    for (var i = 0; i < phases.length; i++)
+        if (typeof phases[i] === "number" && isFinite(phases[i])) max = Math.max(max, Math.abs(phases[i]))
+    return max > 0 ? Math.min(1, Math.abs(watts)/max) : 0
+}
+function limitText(value) {
+    return value === -1 ? "Unbegrenzt" : validYield(value) ? format(value,0,"W") : "–"
+}
+function guardReason(value) {
+    if (typeof value !== "string" || !value) return ""
+    return value.replace(/PROTECTION ACTIVE: waiting for resume SOC/g, "Warte auf Freigabe-SOC")
+        .replace(/SIMULATION: would limit ESS to 0 W: /g, "Simulation: ")
+        .replace(/SIMULATION: holding, waiting for resume SOC/g, "Simulation: warte auf Freigabe-SOC")
+        .replace(/PROTECTION ACTIVE: recovery (\d+\/\d+)s/g, "Freigabe in Prüfung: $1 s")
+        .replace(/PROTECTION ACTIVE: /g, "Schutz aktiv: ")
+        .replace(/Missing SOC: /g, "SOC fehlt: ")
+        .replace(/ SOC (\d+(?:\.\d+)?)% <= (\d+(?:\.\d+)?)%/g, function(all,a,b) {
+            return ": SOC " + a.replace(".",",") + " % ≤ Schutzgrenze " + b.replace(".",",") + " %"
+        })
+        .replace(/^NORMAL$/, "Normalbetrieb")
+        .replace(/^DEBUG: NORMAL$/, "Debug – Normalbetrieb")
+        .replace(/^DISABLED$/, "Deaktiviert")
+        .replace(/^RELEASED$/, "Freigegeben")
+        .replace(/^MANUAL RELEASED$/, "Manuell freigegeben")
+}
+function solarUid(value) {
+    return typeof value === "string" && /^dbus\/com\.victronenergy\.solarcharger\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(value) ? value : ""
+}
+function pvCurrent(measured, power, volts) {
+    if (validYield(measured)) return {value:measured, estimated:false}
+    if (validYield(power) && validYield(volts) && volts > 0) {
+        var n = power / volts
+        if (isFinite(n)) return {value:n, estimated:true}
+    }
+    return {value:null, estimated:false}
+}
+function mpptState(n) {
+    var states = {0:"Aus",2:"Fehler",3:"Bulk",4:"Absorption",5:"Float",6:"Storage",7:"Ausgleichsladung",252:"Extern geregelt"}
+    return n === null ? "Status unbekannt" : states[n] || "Status " + n
+}

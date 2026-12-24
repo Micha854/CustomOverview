@@ -1,4 +1,25 @@
-# CustomOverview v0.6
+# CustomOverview v0.7
+
+## Neu in v0.7 – Feinschliff und MPPT-Details
+
+- Energiefluss: kontrastreichere animierte Zweige und Richtungspfeile,
+  nur bei tatsächlich vorliegender Leistung oberhalb von 5 W.
+- Einheitliche Farben für Netzbezug, Einspeisung, Laden und Entladen.
+  SOC unter der Freigabegrenze ist orange; dies bedeutet nicht zwingend
+  einen aktiven Entladeschutz. Beim Gesamt-SOC gilt diese Markierung
+  nur, wenn alle überwachten Systeme dieselbe Freigabegrenze besitzen.
+- Solar: unten einen erkannten MPPT antippen. Einzelansicht mit
+  PV-Leistung, PV-Spannung, PV-Strom, Batteriespannung, Ladestrom,
+  Ladezustand, Fehlercode, Tagesertrag, Tagesmaximum und 7/14/30 Tagen.
+  Kein fest hinterlegter Gerätename oder USB-Port. PV-Strom wird nur
+  bei fehlendem Messwert aus PV-Leistung / PV-Spannung geschätzt (≈).
+  Bei ungültigen Werten bleibt die Anzeige offen. Datum bleibt geschätzt.
+- Netz: orange für Bezug, grün für Einspeisung. Verbrauch: Phasenbalken
+  relativ zur stärksten gemessenen Phase (keine Auslastung in Prozent).
+- Speicher: schmalere Zellbalken, besser lesbare Beschriftung.
+- BatteryGuard: bekannte Schutzgründe auf Deutsch; bisheriges und aktuell
+  gesetztes ESS-Entladelimit separat und ausschließlich lesend.
+- Keine Änderungen an der Touchkonfiguration oder der Schutzlogik.
 
 ## Neu in v0.6 – Alle Kacheln interaktiv
 
@@ -130,15 +151,15 @@ bekannten realen Systeme, nicht unbekannte oder unregistrierte Geräte.
 Beispiel: zwei Speicher zu 200 Ah, 24 % und 56,7 %:
 19,2 kWh nominal und rund 7,75 kWh geschätzt.
 
-## Update von v0.5
+## Update von v0.6
 
 Inhalt des ZIP in das bestehende Repository übernehmen. Danach:
 
 ```sh
 git add -A
 git update-index --chmod=+x setup
-git commit -m "v0.6 Interactive Dashboard"
-git tag -a v0.6 -m "Interactive Dashboard"
+git commit -m "v0.7 Dashboard Polish and MPPT Details"
+git tag -a v0.7 -m "Dashboard Polish and MPPT Details"
 git push origin main --follow-tags
 ```
 
@@ -204,8 +225,8 @@ Entpacke das ZIP und führe im Ordner CustomOverview aus:
 git init -b main
 git add .
 git update-index --chmod=+x setup
-git commit -m "Initial release CustomOverview v0.6"
-git tag -a v0.6 -m "Interactive Dashboard"
+git commit -m "Initial release CustomOverview v0.7"
+git tag -a v0.7 -m "Dashboard Polish and MPPT Details"
 git remote add origin https://github.com/Micha854/CustomOverview.git
 git push -u origin main --follow-tags
 ```

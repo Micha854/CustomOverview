@@ -55,6 +55,7 @@ Rectangle {
         subtitle: detail.totalPower === null ? "Netzleistung nicht verfügbar" :
                   detail.totalPower < 0 ? "Einspeisung" : detail.totalPower > 0 ? "Netzbezug" : "Ausgeglichen"
         reading: Fmt.grouped(detail.totalPower,0,"W",true)
+        accent: Fmt.gridColor(detail.totalPower)
         onDismissed: detail.dismissed()
     }
     Row {
@@ -73,7 +74,7 @@ Rectangle {
                 VBusItem { id: current; bind: detail.meterField("/Ac/" + phase.name + "/Current") }
                 Text { x: 9; y: 7; width: 120; height: 16; text: phase.name; color: "#91a6b8"; font.pixelSize: 13; font.weight: Font.DemiBold }
                 Text { x: 9; y: 27; width: parent.width - 18; height: 29
-                    text: Fmt.grouped(phase.p,0,"W",true); color: phase.p !== null && phase.p < 0 ? "#78c6a1" : "#e5edf5"
+                    text: Fmt.grouped(phase.p,0,"W",true); color: Fmt.gridColor(phase.p)
                     font.pixelSize: 22; fontSizeMode: Text.Fit; minimumPixelSize: 13; font.weight: Font.DemiBold }
                 Rectangle { x: 9; y: 59; width: parent.width - 18; height: 1; color: "#354655" }
                 Text { x: 9; y: 65; width: 120; height: 13; text: "SPANNUNG"; color: "#91a6b8"; font.pixelSize: 10 }
@@ -89,6 +90,6 @@ Rectangle {
         Text { x: 8; y: 5; width: 452; height: 17; color: "#e5edf5"; font.pixelSize: 12; elide: Text.ElideRight
             text: detail.meterOnline ? "Netzzähler: " + detail.meter.label :
                   detail.meterRows.length > 1 ? "Mehrere Netzzähler · keine eindeutige Auswahl" : "Netzzähler nicht verfügbar" }
-        Text { x: 8; y: 25; width: 452; height: 16; text: "+ Netzbezug   ·   − Einspeisung   ·   – kein Messwert"; color: "#91a6b8"; font.pixelSize: 10 }
+        Text { x: 8; y: 25; width: 452; height: 16; text: "+ Netzbezug (orange)   ·   − Einspeisung (grün)   ·   – fehlt"; color: "#91a6b8"; font.pixelSize: 10 }
     }
 }

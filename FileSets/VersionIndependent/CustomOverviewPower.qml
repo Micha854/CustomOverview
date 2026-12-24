@@ -8,6 +8,7 @@ Rectangle {
     property string symbol: "grid"
     property string caption: ""
     property string reading: "–"
+    property color readingColor: "#e5edf5"
     property string detail: ""
     property bool clickable: false
     signal activated()
@@ -38,7 +39,7 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
         text: tile.reading
         font.weight: Font.DemiBold; font.pixelSize: 23; fontSizeMode: Text.Fit; minimumPixelSize: 16
-        color: "white"
+        color: tile.readingColor
     }
     Text {
         x: 5; y: 39; width: parent.width - 10; height: 11

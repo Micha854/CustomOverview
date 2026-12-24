@@ -21,6 +21,7 @@ Rectangle {
         title: "Gesamtspeicher"
         subtitle: "ESS-SOC · " + detail.batteries.length + " reale Systeme"
         reading: Fmt.format(detail.systemSoc,1,"%")
+        accent: Fmt.aggregateSocColor(detail.systemSoc, Fmt.commonLimits(detail.bridgeOnline ? detail.batteries : []), detail.totalPower)
         onDismissed: detail.dismissed()
     }
     Row {
@@ -59,8 +60,7 @@ Rectangle {
                     property var b: modelData
                     readonly property var e: Fmt.energyTotals(detail.bridgeOnline && b ? [b] : [],detail.referenceVoltage)
                     readonly property var soc: detail.bridgeOnline && b ? b.liveSoc : null
-                    readonly property color socColor: b && b.monitored && Fmt.validSoc(soc) &&
-                        Fmt.validSoc(b.minimum) && soc <= b.minimum ? "#e5b969" : "#63b5ed"
+                    readonly property color socColor: Fmt.socColor(soc, b && b.monitored, b ? b.resume : null, b ? b.livePower : null)
                     Text { x: 7; y: 4; width: 280; height: 15; text: row.b ? row.b.label : "–"; font.pixelSize: 12; font.weight: Font.DemiBold; color: "#e5edf5"; elide: Text.ElideRight }
                     Text { x: 287; y: 3; width: 143; height: 19; horizontalAlignment: Text.AlignRight; text: Fmt.format(row.soc,1,"%"); font.pixelSize: 16; color: row.socColor }
                     Rectangle {

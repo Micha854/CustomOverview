@@ -80,6 +80,7 @@ Rectangle {
         title: detail.battery ? detail.battery.label : "Speicher"
         subtitle: !detail.online ? "Nicht verfügbar" : (detail.battery.productName || "Batterie")
         reading: Fmt.format(detail.online ? detail.battery.liveSoc : null, 1, "%")
+        accent: Fmt.socColor(detail.online ? detail.battery.liveSoc : null, detail.battery && detail.battery.monitored, detail.battery ? detail.battery.resume : null, detail.battery ? detail.battery.livePower : null)
         onDismissed: detail.dismissed()
     }
     Row {
@@ -141,7 +142,7 @@ Rectangle {
                             (modelData.v - detail.scaleValues.lo) / (detail.scaleValues.hi - detail.scaleValues.lo)))
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: 64 - height; width: Math.min(18, parent.width - 5)
+                            y: 64 - height; width: Math.min(13, parent.width - 7)
                             height: Math.max(2, parent.fraction * 46); radius: 2
                             color: Fmt.cellColor(modelData.v, detail.extremes)
                             Behavior on height { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
@@ -150,7 +151,7 @@ Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: Math.max(0, 64 - Math.max(2, parent.fraction * 46) - 15); width: parent.width; height: 14
                             text: Fmt.format(modelData.v, 3, ""); color: Fmt.cellColor(modelData.v, detail.extremes)
-                            font.pixelSize: 9; fontSizeMode: Text.Fit; minimumPixelSize: 7
+                            font.pixelSize: 10; fontSizeMode: Text.Fit; minimumPixelSize: 8
                             horizontalAlignment: Text.AlignHCenter
                         }
                         Text {
@@ -192,7 +193,7 @@ Rectangle {
                 Rectangle { x: voltageTrack.maxX - 4; y: -2; width: 10; height: 10; radius: 5; color: "#78c6a1" }
             }
             Text { x: 20; y: 58; width: 75; height: 12; text: Fmt.format(detail.gaugeScale.lo,3,"V"); color: "#91a6b8"; font.pixelSize: 9 }
-            Text { x: 100; y: 58; width: 252; height: 12; text: "BMS-Spannungsbereich"; horizontalAlignment: Text.AlignHCenter; color: "#91a6b8"; font.pixelSize: 9 }
+            Text { x: 100; y: 58; width: 252; height: 12; text: "Zellspannungsverteilung"; horizontalAlignment: Text.AlignHCenter; color: "#91a6b8"; font.pixelSize: 9 }
             Text { x: 357; y: 58; width: 75; height: 12; text: Fmt.format(detail.gaugeScale.hi,3,"V"); horizontalAlignment: Text.AlignRight; color: "#91a6b8"; font.pixelSize: 9 }
             Text { x: 0; y: 70; width: 452; height: 12; text: "Keine Einzelzellspannungen verfügbar"; horizontalAlignment: Text.AlignHCenter; color: "#91a6b8"; font.pixelSize: 9 }
         }

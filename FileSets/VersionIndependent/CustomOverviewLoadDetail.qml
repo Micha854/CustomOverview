@@ -46,12 +46,29 @@ Rectangle {
                         x: 67; width: 377; height: parent.height
                         Repeater {
                             model: [phase.total,Fmt.number(inLoad),Fmt.number(outLoad)]
-                            delegate: Text { width: 377/3; height: parent.height; text: Fmt.grouped(modelData,0,"W"); color: "#e5edf5"; font.pixelSize: 15; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.Fit; minimumPixelSize: 10 }
+                            delegate: Item {
+                                width: 377/3; height: parent.height
+                                Text {
+                                    width: parent.width; height: index === 0 ? 25 : parent.height
+                                    text: Fmt.grouped(modelData,0,"W")
+                                    color: modelData === null ? "#91a6b8" : modelData < 0 ? "#e4ae65" : "#e5edf5"
+                                    font.pixelSize: 15; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.Fit; minimumPixelSize: 10
+                                }
+                                Rectangle {
+                                    visible: index === 0 && modelData !== null
+                                    x: 4; y: 27; width: parent.width-4; height: 4; radius: 2; color: "#354655"
+                                    Rectangle {
+                                        width: parent.width * Fmt.phaseFraction(modelData,detail.phasePowers)
+                                        height: parent.height; radius: 2; color: modelData < 0 ? "#e4ae65" : "#63b5ed"
+                                        Behavior on width { NumberAnimation { duration: 180 } }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
     }
-    Text { x: 6; y: 249; width: 468; height: 16; text: "Nur AC-Verbrauch · fehlende Phasendaten werden nicht berechnet."; color: "#91a6b8"; font.pixelSize: 10 }
+    Text { x: 6; y: 249; width: 468; height: 16; text: "Balken: relativ zur stärksten Phase · – kein Messwert."; color: "#91a6b8"; font.pixelSize: 10 }
 }

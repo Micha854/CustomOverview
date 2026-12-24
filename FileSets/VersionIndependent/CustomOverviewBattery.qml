@@ -23,7 +23,7 @@ Rectangle {
                                   cap * referenceVoltage / 1000 : null
     readonly property var cellDelta: online ? Fmt.delta(Fmt.number(cellMin), Fmt.number(cellMax)) : null
     readonly property color ringColor: !online || charge === null ? "#354655" :
-        battery.monitored && Fmt.validSoc(battery.resume) && charge < battery.resume ? "#e4ae65" : watts !== null && watts < -5 ? "#78c6a1" : accent
+        Fmt.socColor(charge, battery.monitored, battery.resume, watts)
     property real displayedSoc: charge === null ? 0 : charge
     Behavior on displayedSoc {
         enabled: card.animate && card.charge !== null
@@ -132,7 +132,7 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             text: Fmt.format(card.charge, 1, "")
             font.pixelSize: 22; fontSizeMode: Text.Fit; minimumPixelSize: 14
-            font.weight: Font.DemiBold; color: "#f1f5f9"
+            font.weight: Font.DemiBold; color: card.charge === null ? "#91a6b8" : card.ringColor
         }
         Text {
             x: 0; y: 50; width: parent.width; height: 14
@@ -155,7 +155,7 @@ Rectangle {
     Text {
         x: 108; y: 53; width: parent.width - 118; height: 13
         horizontalAlignment: Text.AlignHCenter
-        color: card.watts !== null && Math.abs(card.watts) > 5 ? card.ringColor : "#a5bacb"; font.pixelSize: 10
+        color: Fmt.flowActive(card.watts) ? Fmt.flowColor(3,card.watts) : "#a5bacb"; font.pixelSize: 10
         text: !card.online ? "Nicht verfügbar" : card.watts === null ? "–" :
               card.watts > 5 ? "Laden" : card.watts < -5 ? "Entladen" : "Standby"
     }

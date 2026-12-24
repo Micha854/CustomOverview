@@ -14,7 +14,7 @@ Rectangle {
     property string reason: ""
     property var batteries: []
     readonly property string prefix: "com.victronenergy.batteryguard"
-    readonly property color stateColor: !online ? "#91a6b8" : guardActive === 1 || simulated === 1 ? "#e5b969" :
+    readonly property color stateColor: !online ? "#91a6b8" : /Fehler/i.test(status) ? "#df786c" : guardActive === 1 || simulated === 1 ? "#e5b969" :
         status === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
     property int batteryPage: 0
     readonly property int pages: Math.max(1, Math.ceil(batteries.length / 2))
@@ -25,6 +25,7 @@ Rectangle {
     VBusItem { id: lastProtection; bind: detail.prefix + "/LastProtection" }
     VBusItem { id: rawState; bind: detail.prefix + "/Detail" }
     VBusItem { id: monitored; bind: detail.prefix + "/MonitoredCount" }
+    VBusItem { id: essLimit; bind: "com.victronenergy.settings/Settings/CGwacs/MaxDischargePower" }
     VBusItem { id: previousLimit; bind: detail.prefix + "/PreviousLimit" }
     VBusItem { id: versionItem; bind: detail.prefix + "/Version" }
     VBusItem { id: difference; bind: detail.prefix + "/SocDifference" }
@@ -54,12 +55,19 @@ Rectangle {
         }
     }
     Rectangle {
-        x: 6; y: 94; width: 468; height: 83; radius: 7; color: "#192633"
+        x: 6; y: 94; width: 468; height: 96; radius: 7; color: "#192633"
         border.width: 1; border.color: detail.guardActive === 1 && detail.online ? "#70573d" : "#293b4a"
         Text { x: 8; y: 4; width: 452; height: 13; text: "SCHUTZSTATUS · " + (detail.online ? detail.status : "Nicht verfügbar"); color: detail.stateColor; font.pixelSize: 11; elide: Text.ElideRight }
         Text {
             x: 8; y: 20; width: 452; height: 34
-            text: !detail.online ? "Kein aktueller Status" : detail.reason.length ? detail.reason : detail.txt(rawState,"Kein Auslösegrund gemeldet")
+            text: {
+                if (!detail.online) return "Kein aktueller Status"
+                var raw = detail.txt(rawState,"Kein Auslösegrund gemeldet")
+                var translated = Fmt.guardReason(raw)
+                if (detail.reason.length && detail.guardActive === 1 && /waiting for resume SOC|recovery /.test(raw))
+                    return Fmt.guardReason(detail.reason) + " · " + translated
+                return Fmt.guardReason(detail.reason.length ? detail.reason : raw)
+            }
             color: "#e5edf5"; font.pixelSize: 12; wrapMode: Text.Wrap
             maximumLineCount: 2; elide: Text.ElideRight
         }
@@ -70,35 +78,40 @@ Rectangle {
         Text {
             x: 8; y: 68; width: 452; height: 12
             property var limit: detail.val(previousLimit)
-            text: "Gespeichertes vorheriges Entladelimit: " + (limit === -1 ? "Unbegrenzt" : Fmt.format(limit,0,"W"))
+            text: "Vorheriges Entladelimit: " + Fmt.limitText(limit)
             color: "#a5b7c8"; font.pixelSize: 10
+        }
+        Text {
+            x: 8; y: 81; width: 452; height: 12
+            text: "Aktuelles ESS-Entladelimit: " + Fmt.limitText(Fmt.number(essLimit))
+            color: Fmt.number(essLimit) === 0 ? "#e4ae65" : "#e5edf5"; font.pixelSize: 11
         }
     }
     Rectangle {
-        x: 6; y: 183; width: 468; height: 83; radius: 7; color: "#192633"
+        x: 6; y: 196; width: 468; height: 70; radius: 7; color: "#192633"
         border.width: 1; border.color: "#293b4a"
         Text { x: 8; y: 4; width: 320; height: 13; text: "REALE SPEICHER · SOC / SCHUTZ / FREIGABE"; font.pixelSize: 10; color: "#91a6b8" }
         Rectangle {
             visible: detail.pages > 1
-            x: 372; y: 3; width: 88; height: 19; color: "#293b49"; radius: 3
+            x: 372; y: 2; width: 88; height: 16; color: "#293b49"; radius: 3
             Text { anchors.centerIn: parent; text: (detail.batteryPage+1) + "/" + detail.pages + " ›"; font.pixelSize: 10; color: "#e5edf5" }
             MouseArea { anchors.fill: parent; preventStealing: false; onClicked: detail.batteryPage = (detail.batteryPage+1)%detail.pages }
         }
-        Text { visible: detail.visibleRows.length === 0; x: 8; y: 29; width: 452; height: 25; text: "Keine realen Speicher verfügbar"; color: "#91a6b8"; font.pixelSize: 12 }
+        Text { visible: detail.visibleRows.length === 0; x: 8; y: 26; width: 452; height: 25; text: "Keine realen Speicher verfügbar"; color: "#91a6b8"; font.pixelSize: 12 }
         Column {
-            x: 8; y: 23; width: 452; height: 55; spacing: 3
+            x: 8; y: 20; width: 452; height: 46; spacing: 2
             Repeater {
                 model: detail.visibleRows
                 delegate: Rectangle {
                     id: row
-                    width: 452; height: 25; radius: 4; color: "#243442"
+                    width: 452; height: 22; radius: 4; color: "#243442"
                     property var b: modelData
                     property bool watched: detail.online && b && b.monitored
-                    Text { x: 6; width: 191; height: 25; verticalAlignment: Text.AlignVCenter; text: row.b ? row.b.label : "–"; font.pixelSize: 12; color: "#e5edf5"; elide: Text.ElideRight }
-                    Text { x: 198; width: 72; height: 25; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight
+                    Text { x: 6; width: 191; height: 22; verticalAlignment: Text.AlignVCenter; text: row.b ? row.b.label : "–"; font.pixelSize: 12; color: "#e5edf5"; elide: Text.ElideRight }
+                    Text { x: 198; width: 72; height: 22; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight
                         text: Fmt.format(row.b && detail.online ? row.b.liveSoc : null,1,"%")
-                        color: row.watched && Fmt.validSoc(row.b.liveSoc) && Fmt.validSoc(row.b.minimum) && row.b.liveSoc <= row.b.minimum ? "#e5b969" : "#e5edf5"; font.pixelSize: 13 }
-                    Text { x: 276; width: 170; height: 25; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight
+                        color: Fmt.socColor(row.b && detail.online ? row.b.liveSoc : null, row.watched, row.b ? row.b.resume : null, row.b ? row.b.livePower : null); font.pixelSize: 13 }
+                    Text { x: 276; width: 170; height: 22; verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignRight
                         text: !row.watched ? "Nicht überwacht" : Fmt.format(row.b.minimum,0,"%") + " / " + Fmt.format(row.b.resume,0,"%")
                         color: "#a5b7c8"; font.pixelSize: 11; elide: Text.ElideRight }
                 }

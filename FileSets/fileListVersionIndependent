@@ -12,3 +12,4 @@
 /opt/victronenergy/gui/qml/CustomOverviewLoadDetail.qml
 /opt/victronenergy/gui/qml/CustomOverviewGuardDetail.qml
 /opt/victronenergy/gui/qml/CustomOverviewStorageDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewMpptDetail.qml

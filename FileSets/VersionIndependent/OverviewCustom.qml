@@ -199,7 +199,8 @@ OverviewPage {
                 color: "#192633"
                 clickable: true
                 onActivated: root.detailKind = "grid"
-                caption: root.gridPower === null ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
+                caption: !Fmt.flowActive(root.gridPower) ? "NETZ" : root.gridPower < 0 ? "EINSPEISUNG" : "NETZBEZUG"
+                readingColor: Fmt.gridColor(root.gridPower)
                 reading: Fmt.grouped(root.gridPower === null ? null : Math.abs(root.gridPower), 0, "W")
                 detail: "L1 " + Fmt.format(Fmt.number(root.sys.grid.powerL1), 0, "") +
                         "  L2 " + Fmt.format(Fmt.number(root.sys.grid.powerL2), 0, "") +
@@ -217,6 +218,7 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "solar"; caption: "PV-ERZEUGUNG"
+                readingColor: Fmt.flowActive(root.pvPower) ? "#78c6a1" : "#91a6b8"
                 clickable: true
                 onActivated: root.detailKind = "solar"
                 reading: Fmt.grouped(root.pvPower, 0, "W")
@@ -229,8 +231,8 @@ OverviewPage {
         // No arbitrary source-to-destination power allocation.
         Item {
             id: flows
-            x: 6; y: 57; width: 468; height: 17
-            Rectangle { x: 76; y: 8; width: 316; height: 1; color: "#354d60" }
+            x: 6; y: 57; width: 468; height: 20
+            Rectangle { x: 76; y: 9; width: 316; height: 2; color: "#354d60" }
             Timer {
                 interval: 40; repeat: true; running: root.flowRunning
                 onTriggered: {
@@ -248,8 +250,8 @@ OverviewPage {
                     id: branch
                     x: index === 0 ? 76 : index === 1 ? 234 : index === 2 ? 392 :
                        index === 3 ? 115.5 : 352.5
-                    y: index < 3 ? 0 : 8
-                    width: 1; height: 9
+                    y: index < 3 ? 0 : 10
+                    width: 2; height: 10
                     property var watts: index === 0 ? root.gridPower :
                         index === 1 ? root.loadPower : index === 2 ? root.pvPower :
                         index === 3 ? (root.firstBattery ? root.firstBattery.livePower : null) :
@@ -258,21 +260,27 @@ OverviewPage {
                                         index === 2 ? watts > 0 : watts > 0
                     property real phase: 0
                     Rectangle {
-                        width: 1; height: parent.height
-                        color: Fmt.flowActive(branch.watts) ? "#5b9ec6" : "#354d60"
+                        width: 2; height: parent.height
+                        color: Fmt.flowColor(index,branch.watts)
                     }
                     Rectangle {
-                        x: -1.5; width: 4; height: 4; radius: 2
+                        x: -1.5; width: 5; height: 5; radius: 2.5
                         visible: Fmt.flowActive(branch.watts)
-                        y: (branch.down ? branch.phase : 1 - branch.phase) * (branch.height - 4)
-                        color: "#9ad7ff"
+                        y: (branch.down ? branch.phase : 1 - branch.phase) * (branch.height - 5)
+                        color: "#edf7ff"
+                    }
+                    Text {
+                        visible: Fmt.flowActive(branch.watts)
+                        x: 4; y: -2; width: 10; height: 13
+                        text: branch.down ? "↓" : "↑"
+                        font.pixelSize: 10; color: Fmt.flowColor(index,branch.watts)
                     }
                 }
             }
         }
 
         Row {
-            x: 6; y: 74; width: 468; height: 131; spacing: 6
+            x: 6; y: 77; width: 468; height: 131; spacing: 6
             CustomOverviewBattery {
                 width: (parent.width - 6) / 2; height: parent.height
                 battery: root.firstBattery
@@ -303,7 +311,7 @@ OverviewPage {
             border.color: root.guardActive === 1 ? "#665039" : "#293b4a"
             property color signalColor: !root.guardOnline || root.guardActive === null ? "#91a6b8" :
                 root.guardActive === 1 || root.guardSimulated === 1 ? "#e4ae65" :
-                root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
+                /Fehler/i.test(root.guardStatus) ? "#df786c" : root.guardStatus === "Normalbetrieb" ? "#78c6a1" : "#91a6b8"
             Rectangle {
                 x: 0; y: 7; width: 2; height: 29; radius: 1; color: guardCard.signalColor
                 opacity: guardSymbol.opacity
@@ -357,7 +365,7 @@ OverviewPage {
                 x: 10; y: 13; width: 94; height: 23
                 text: Fmt.format(root.systemSoc, 1, "%")
                 font.pixelSize: 20; font.weight: Font.DemiBold
-                fontSizeMode: Text.Fit; minimumPixelSize: 13; color: "#f1f5f9"
+                fontSizeMode: Text.Fit; minimumPixelSize: 13; color: Fmt.aggregateSocColor(root.systemSoc, root.sharedLimits, Fmt.signedTotal(root.batteryRows))
             }
             Text {
                 x: 106; y: 14; width: parent.width - 116; height: 15
@@ -381,7 +389,7 @@ OverviewPage {
             x: 253; y: 249; width: 211; height: 4; radius: 2; color: "#354655"
             Rectangle {
                 width: root.systemSoc === null ? 0 : parent.width * root.systemSoc / 100
-                height: parent.height; radius: 2; color: "#63b5ed"
+                height: parent.height; radius: 2; color: Fmt.aggregateSocColor(root.systemSoc, root.sharedLimits, Fmt.signedTotal(root.batteryRows))
             }
         }
         Text {

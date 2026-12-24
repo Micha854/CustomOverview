@@ -12,6 +12,20 @@ Rectangle {
     property int period: 7
     property int selectedDay: 0
     property int sourcePage: 0
+    property string mpptUid: ""
+    property string mpptLabel: ""
+    property color mpptShade: "#78c6a1"
+    readonly property var chosenSource: {
+        for (var i = 0; i < sources.length; i++)
+            if (sources[i].uid === mpptUid) return sources[i]
+        return null
+    }
+    function openMppt(source) {
+        if (!Fmt.solarUid(source.uid)) return
+        mpptLabel = source.label
+        mpptShade = source.shade
+        mpptUid = source.uid
+    }
     property date referenceDate: new Date()
     readonly property var allDays: Fmt.solarDays(sources, 30)
     readonly property var days: allDays.slice(0, period)
@@ -30,7 +44,7 @@ Rectangle {
         var rows = []
         for (var i = 0; i < sourceRows.count; i++) {
             var r = sourceRows.itemAt(i)
-            if (r) rows.push({uid: r.entryUid, label: r.label, days: r.days})
+            if (r) rows.push({uid: r.entryUid, label: r.label, days: r.days, online: r.online})
         }
         rows.sort(function(a,b) { return a.label.localeCompare(b.label) || a.uid.localeCompare(b.uid) })
         for (var j = 0; j < rows.length; j++) rows[j].shade = Fmt.solarColor(j)
@@ -80,6 +94,7 @@ Rectangle {
                 entryUid: String(model.uid)
                 onDaysChanged: detail.queueRefresh()
                 onLabelChanged: detail.queueRefresh()
+                onOnlineChanged: detail.queueRefresh()
                 onEntryUidChanged: detail.queueRefresh()
             }
             onItemAdded: detail.queueRefresh()
@@ -87,6 +102,9 @@ Rectangle {
         }
     }
 
+    Item {
+        anchors.fill: parent
+        visible: detail.mpptUid === ""
     CustomOverviewDetailHeader {
         x: 6; y: 5; width: 468; height: 34
         title: "Solarertrag"
@@ -117,7 +135,7 @@ Rectangle {
         }
         CustomOverviewMetric {
             width: (parent.width - 24) / 5; height: parent.height
-            caption: detail.stats.bestDay < 0 ? "BESTER TAG" : "BESTER ≈ " + detail.dateLabel(detail.stats.bestDay)
+            caption: detail.stats.bestDay < 0 ? "BESTER TAG" : "MAX ≈ " + detail.dateLabel(detail.stats.bestDay).slice(0,-1)
             reading: Fmt.format(detail.stats.best, 2, "kWh")
         }
     }
@@ -221,14 +239,22 @@ Rectangle {
             x: 8; y: 16; width: 452; height: 19; spacing: 6
             Repeater {
                 model: detail.sourceSlice
-                delegate: Item {
-                    width: (452 - 6) / 2; height: 19
-                    Rectangle { x: 0; y: 6; width: 8; height: 8; radius: 2; color: modelData.shade }
+                delegate: Rectangle {
+                    id: sourceTile
+                    width: (452 - 6) / 2; height: 19; radius: 4
+                    color: sourceTap.pressed ? "#354655" : "#243442"
+                    Rectangle { x: 5; y: 6; width: 8; height: 8; radius: 2; color: modelData.shade }
                     Text {
-                        x: 12; width: parent.width - 12; height: parent.height
+                        x: 17; width: parent.width - 31; height: parent.height
                         verticalAlignment: Text.AlignVCenter
                         text: modelData.label + "  " + Fmt.format(modelData.days[detail.selectedDay], 2, "kWh")
                         color: "#e5edf5"; font.pixelSize: 11; elide: Text.ElideRight
+                    }
+                    Text { x: parent.width - 13; width: 11; height: parent.height; verticalAlignment: Text.AlignVCenter
+                        text: "›"; font.pixelSize: 15; color: "#a5b7c8" }
+                    MouseArea {
+                        id: sourceTap; anchors.fill: parent; preventStealing: false
+                        onClicked: detail.openMppt(modelData)
                     }
                 }
             }
@@ -244,6 +270,25 @@ Rectangle {
             x: 8; y: 36; width: 452; height: 11
             text: "– fehlt · * Teilsumme · Datum geschätzt (Reglertage) · nur DC-MPPTs"
             font.pixelSize: 9; color: "#91a6b8"; elide: Text.ElideRight
+        }
+    }
+    }
+    // Keep source history and selection alive when opening one regulator.
+    Loader {
+        anchors.fill: parent
+        active: detail.mpptUid !== ""
+        visible: active
+        z: 10
+        sourceComponent: Component {
+            CustomOverviewMpptDetail {
+                uid: detail.mpptUid
+                label: detail.chosenSource ? detail.chosenSource.label : detail.mpptLabel
+                shade: detail.mpptShade
+                sourceOnline: detail.chosenSource !== null && detail.chosenSource.online
+                history: detail.chosenSource ? detail.chosenSource.days : []
+                referenceDate: detail.referenceDate
+                onDismissed: detail.mpptUid = ""
+            }
         }
     }
 }
