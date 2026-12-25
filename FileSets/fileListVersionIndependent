@@ -13,3 +13,7 @@
 /opt/victronenergy/gui/qml/CustomOverviewGuardDetail.qml
 /opt/victronenergy/gui/qml/CustomOverviewStorageDetail.qml
 /opt/victronenergy/gui/qml/CustomOverviewMpptDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewWatchdogSource.qml
+/opt/victronenergy/gui/qml/CustomOverviewShield.qml
+/opt/victronenergy/gui/qml/CustomOverviewWatchdogDetail.qml
+/opt/victronenergy/gui/qml/CustomOverviewWatchdogLogs.qml

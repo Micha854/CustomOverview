@@ -128,7 +128,7 @@ Rectangle {
             NumberAnimation on phase { from: 0; to: 1; duration: 1600; loops: Animation.Infinite; running: chargePulse.visible }
         }
         Text {
-            x: 9; y: 23; width: 66; height: 28
+            x: 9; y: 26; width: 66; height: 28
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
             text: Fmt.format(card.charge, 1, "")
             font.pixelSize: 22; fontSizeMode: Text.Fit; minimumPixelSize: 14

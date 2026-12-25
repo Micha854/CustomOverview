@@ -9,6 +9,7 @@ OverviewPage {
 
     // HubData is the same context object used by the original overviews.
     property var sys: theSystem
+    CustomOverviewWatchdogSource { id: solarWd }
     readonly property string guardPrefix: "com.victronenergy.batteryguard"
     readonly property bool guardOnline: Fmt.number(guardConnected) === 1
     readonly property var guardActive: Fmt.number(activeHold)
@@ -32,10 +33,31 @@ OverviewPage {
         (Fmt.flowActive(gridPower) || Fmt.flowActive(loadPower) || Fmt.flowActive(pvPower) ||
          Fmt.flowActive(firstBattery ? firstBattery.livePower : null) ||
          Fmt.flowActive(secondBattery ? secondBattery.livePower : null))
+    // Current controller-day yields only. Keep the 30-day history on the
+    // solar detail page, so the dashboard adds just two bindings per MPPT.
+    property var todayPv: ({value: null, partial: false})
+    function queuePvToday() { if (pvTodayRefresh) pvTodayRefresh.restart() }
+    function rebuildPvToday() {
+        var rows = []
+        for (var i = 0; i < pvTodayRows.count; i++) {
+            var r = pvTodayRows.itemAt(i)
+            if (r) rows.push({days: [r.today]})
+        }
+        todayPv = Fmt.solarDays(rows, 1)[0]
+    }
+
     property var batteryRows: []
     property string detailKind: ""
     property string selectedBatteryUid: ""
     property bool batteryFromStorage: false
+    property bool watchdogFromSolar: false
+    function openWatchdog(fromSolar) {
+        watchdogFromSolar = fromSolar
+        detailKind = "watchdog"
+    }
+    function dismissWatchdog() {
+        detailKind = watchdogFromSolar ? "solar" : ""
+    }
     readonly property var selectedBattery: {
         for (var i = 0; i < batteryRows.length; i++)
             if (batteryRows[i] && batteryRows[i].entryUid === selectedBatteryUid)
@@ -103,7 +125,37 @@ OverviewPage {
     }
 
     onGuardOnlineChanged: queueRefresh()
-    Component.onCompleted: queueRefresh()
+    Component.onCompleted: { queueRefresh(); queuePvToday() }
+    Timer { id: pvTodayRefresh; interval: 120; repeat: false; onTriggered: root.rebuildPvToday() }
+    Item {
+        visible: false; width: 0; height: 0
+        Repeater {
+            id: pvTodayRows
+            model: VeQItemSortTableModel {
+                filterFlags: VeQItemSortTableModel.FilterOffline
+                dynamicSortFilter: true
+                filterRole: VeQItemTableModel.UniqueIdRole
+                filterRegExp: "^dbus/com\\.victronenergy\\.solarcharger\\."
+                model: DBusServices
+            }
+            delegate: Item {
+                id: pvTodaySource
+                property string entryUid: String(model.uid)
+                readonly property var yieldValue: Fmt.number(todayYield)
+                readonly property var today: Fmt.number(todayConnected) === 1 &&
+                    Fmt.validYield(yieldValue) ? yieldValue : null
+                VBusItem { id: todayConnected; bind: [pvTodaySource.entryUid, "/Connected"] }
+                VBusItem { id: todayYield; bind: [pvTodaySource.entryUid, "/History/Daily/0/Yield"] }
+                onTodayChanged: root.queuePvToday()
+                onEntryUidChanged: root.queuePvToday()
+            }
+            onItemAdded: root.queuePvToday()
+            onItemRemoved: {
+                root.todayPv = ({value: null, partial: false})
+                root.queuePvToday()
+            }
+        }
+    }
     Timer { id: listRefresh; interval: 120; repeat: false; onTriggered: root.rebuildList() }
 
     // Use the same dynamic D-Bus table model as BatteryGuardGui's device list.
@@ -218,6 +270,11 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "solar"; caption: "PV-ERZEUGUNG"
+                watchdogVisible: true
+                watchdogText: solarWd.shortText
+                watchdogColor: solarWd.accent
+                border.color: solarWd.watchState === "WARN" || solarWd.watchState === "ERROR" ? solarWd.accent : "#293b4a"
+                onWatchdogRequested: root.openWatchdog(false)
                 readingColor: Fmt.flowActive(root.pvPower) ? "#78c6a1" : "#91a6b8"
                 clickable: true
                 onActivated: root.detailKind = "solar"
@@ -393,10 +450,18 @@ OverviewPage {
             }
         }
         Text {
-            x: 6; y: 256; width: 210; height: 14
+            x: 6; y: 256; width: 148; height: 14
             verticalAlignment: Text.AlignVCenter
-            font.pixelSize: 9; color: "#91a6b8"
-            text: "SOC-Differenz: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "PP")
+            font.pixelSize: 9; color: "#91a6b8"; elide: Text.ElideRight
+            // Display abbreviation only; the underlying value is a difference in percentage points.
+            text: "SOC-Differenz: " + Fmt.format(root.guardOnline ? Fmt.number(socDifference) : null, 1, "%")
+        }
+        Text {
+            x: 156; y: 256; width: root.pageCount > 1 ? 122 : 168; height: 14
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            font.pixelSize: 9; color: "#91a6b8"; elide: Text.ElideRight
+            text: "PV heute: " + Fmt.format(root.todayPv.value, 2, "kWh") +
+                  ((root.todayPv.partial || (solarWd.online && root.todayPv.value !== null && root.todayPv.count < solarWd.expected)) ? "*" : "")
         }
         Text {
             x: 279; y: 256; width: 66; height: 14
@@ -421,7 +486,9 @@ OverviewPage {
                              root.detailKind === "grid" ? gridDetails :
                              root.detailKind === "load" ? loadDetails :
                              root.detailKind === "guard" ? guardDetails :
-                             root.detailKind === "storage" ? storageDetails : null
+                             root.detailKind === "storage" ? storageDetails :
+                             root.detailKind === "watchdog" ? watchdogDetails :
+                             root.detailKind === "watchdogLogs" ? watchdogLogs : null
         }
         Component {
             id: batteryDetails
@@ -436,7 +503,24 @@ OverviewPage {
             CustomOverviewSolarDetail {
                 pvPower: root.pvPower
                 acPower: root.acPvPower
+                watchdog: solarWd
+                onWatchdogRequested: root.openWatchdog(true)
                 onDismissed: root.closeDetail()
+            }
+        }
+        Component {
+            id: watchdogDetails
+            CustomOverviewWatchdogDetail {
+                wd: solarWd
+                onDismissed: root.dismissWatchdog()
+                onLogsRequested: root.detailKind = "watchdogLogs"
+            }
+        }
+        Component {
+            id: watchdogLogs
+            CustomOverviewWatchdogLogs {
+                wd: solarWd
+                onDismissed: root.detailKind = "watchdog"
             }
         }
         Component {

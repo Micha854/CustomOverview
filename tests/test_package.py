@@ -96,6 +96,21 @@ class PackageTests(unittest.TestCase):
         self.assertIn("Fmt.guardReason", guard)
         self.assertIn("Fmt.limitText", guard)
 
+    def test_watchdog_ui(self):
+        ui = FS / "VersionIndependent"
+        overview = (ui / "OverviewCustom.qml").read_text()
+        solar = (ui / "CustomOverviewSolarDetail.qml").read_text()
+        self.assertIn('SOC-Differenz: ', overview)
+        self.assertIn('PV heute: ', overview)
+        self.assertIn('/History/Daily/0/Yield', overview)
+        self.assertIn('CustomOverviewWatchdogSource', overview)
+        self.assertIn('CustomOverviewWatchdogDetail', overview)
+        self.assertIn('CustomOverviewWatchdogLogs', overview)
+        self.assertIn('detail.watchdogRequested()', solar)
+        self.assertIn('onWatchdogRequested', overview)
+        self.assertIn('/LastCheckEpoch', (ui / "CustomOverviewWatchdogSource.qml").read_text())
+        self.assertIn('x: 9; y: 26;', (ui / "CustomOverviewBattery.qml").read_text())
+
     def test_read_only(self):
         for file in (FS / "VersionIndependent").glob("*"):
             content = file.read_text()

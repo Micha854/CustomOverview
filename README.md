@@ -1,3 +1,41 @@
+# CustomOverview v0.8 – SolarWatchdog
+
+Neu: SolarWatchdog (separates optionales Paket) direkt in der PV-Kachel,
+farbiger Rahmen bei Warnung/Störung, antippbare Statuszeile in der
+Solarhistorie, Geräteansicht und scrollbares Ereignisprotokoll. Kein
+Watchdog-Steuermenü; die Anzeige ist vollständig lesend. Bei fehlendem
+oder veraltetem Status steht Offline. Die Neustartlogik läuft allein im
+separaten Paket SolarWatchdog. Es ist optional und hat keine harte
+Abhängigkeit zur GUI.
+
+Die Hauptübersicht zeigt unten den aktuellen Regler-Tagesertrag aus
+dynamisch entdeckten DC-MPPTs (kein AC-PV-Ertrag; Reglertag kann vom
+Kalendertag abweichen; * = bekannte Teilsumme). SOC-Differenz wird auf
+Wunsch als % dargestellt; intern bleiben es absolute Prozentpunkte.
+Die SOC-Zahlen im Ring wurden um 3 logische Pixel nach unten versetzt.
+Die bisherigen Speicher-, Solar-, Netz-, Verbrauchs- und BatteryGuard-
+Detailseiten bleiben verfügbar. Keine Änderungen an Batterieparametern.
+
+Aktualisierung: den Inhalt des Ordners CustomOverview in das bestehende
+Repository kopieren (vorher Sicherung/sauberer Arbeitsbaum), version v0.8
+committen, Tag v0.8 setzen und pushen. PackageManager: Download und
+Install/Update. Die SolarWatchdog-Installationsanleitung separat beachten.
+
+```sh
+git add .
+git update-index --chmod=+x setup
+git commit -m "CustomOverview v0.8: SolarWatchdog und Feinschliff"
+git tag -a v0.8 -m "CustomOverview v0.8"
+git push origin main
+git push origin v0.8
+```
+
+Die QML-Einbindung wurde nicht auf echtem Venus OS ausgeführt. Bei einem
+GUI-Fehler zuerst den normalen SetupHelper-Rückbau nutzen; SSH/GUI v2
+vorher sicherstellen. Die v0.7-Dokumentation folgt als Referenz.
+
+---
+
 # CustomOverview v0.7
 
 ## Neu in v0.7 – Feinschliff und MPPT-Details

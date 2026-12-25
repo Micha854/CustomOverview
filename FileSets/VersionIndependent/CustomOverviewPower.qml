@@ -11,7 +11,11 @@ Rectangle {
     property color readingColor: "#e5edf5"
     property string detail: ""
     property bool clickable: false
+    property bool watchdogVisible: false
+    property string watchdogText: ""
+    property color watchdogColor: "#91a6b8"
     signal activated()
+    signal watchdogRequested()
 
     Canvas {
         x: 8; y: 3; width: 15; height: 15
@@ -42,10 +46,10 @@ Rectangle {
         color: tile.readingColor
     }
     Text {
-        x: 5; y: 39; width: parent.width - 10; height: 11
+        x: 5; y: 39; width: tile.watchdogVisible ? parent.width - 65 : parent.width - 10; height: 11
         text: tile.detail
         font.pixelSize: 9
-        horizontalAlignment: Text.AlignHCenter
+        horizontalAlignment: tile.watchdogVisible ? Text.AlignLeft : Text.AlignHCenter
         color: "#a5b7c8"; elide: Text.ElideRight
     }
     Text {
@@ -58,5 +62,15 @@ Rectangle {
         enabled: tile.clickable
         preventStealing: false
         onClicked: tile.activated()
+    }
+    Item {
+        visible: tile.watchdogVisible
+        x: tile.width - 60; y: 36; width: 58; height: 15
+        Rectangle { x: 0; y: 3; width: 1; height: 10; color: "#354655" }
+        CustomOverviewShield { x: 4; y: 3; width: 10; height: 10; accent: tile.watchdogColor }
+        Text { x: 16; y: 0; width: 40; height: 15; verticalAlignment: Text.AlignVCenter
+            horizontalAlignment: Text.AlignRight; text: tile.watchdogText; color: tile.watchdogColor
+            font.pixelSize: 8; fontSizeMode: Text.Fit; minimumPixelSize: 7; elide: Text.ElideRight }
+        MouseArea { anchors.fill: parent; preventStealing: false; onClicked: tile.watchdogRequested() }
     }
 }
