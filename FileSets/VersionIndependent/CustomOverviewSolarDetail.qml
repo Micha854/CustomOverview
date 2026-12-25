@@ -9,6 +9,7 @@ Rectangle {
     property var acPower: null
     signal dismissed()
     property var watchdog
+    readonly property bool showWatchdog: watchdog ? watchdog.showWatchdog : false
     signal watchdogRequested()
     property var sources: []
     property int period: 7
@@ -143,7 +144,7 @@ Rectangle {
     }
     Rectangle {
         id: chart
-        x: 6; y: 88; width: 468; height: 100; radius: 7; color: "#192633"
+        x: 6; y: 88; width: 468; height: detail.showWatchdog ? 100 : 122; radius: 7; color: "#192633"
         border.width: 1; border.color: "#293b4a"
         Text {
             x: 8; y: 7; width: 240; height: 13
@@ -161,20 +162,22 @@ Rectangle {
                 }
             }
         }
-        Rectangle { x: 9; y: 78; width: 450; height: 1; color: "#354655" }
+        Rectangle { x: 9; y: detail.showWatchdog ? 78 : 97; width: 450; height: 1; color: "#354655" }
         Row {
-            x: 9; y: 27; width: 450; height: 72
+            x: 9; y: 27; width: 450; height: detail.showWatchdog ? 72 : 94
             Repeater {
                 model: detail.period
                 delegate: Item {
                     id: day
-                    width: 450 / detail.period; height: 72
+                    width: 450 / detail.period; height: detail.showWatchdog ? 72 : 94
+                    readonly property real barHeight: detail.showWatchdog ? 30 : 49
+                    readonly property real barBottom: detail.showWatchdog ? 51 : 70
                     property int offset: detail.period - 1 - index
                     property var point: detail.days[offset] || {value:null,partial:false}
                     property bool chosen: detail.selectedDay === offset
                     property real barWidth: Math.min(28, Math.max(5, width - 5))
                     Rectangle {
-                        x: 1; y: 0; width: parent.width - 2; height: 70
+                        x: 1; y: 0; width: parent.width - 2; height: day.height - 2
                         color: day.chosen ? "#26394a" : "transparent"; radius: 4
                         border.color: day.chosen ? "#53758b" : "transparent"; border.width: 1
                     }
@@ -185,8 +188,8 @@ Rectangle {
                             property var amount: modelData.days[day.offset]
                             width: day.barWidth
                             x: (day.width - width)/2
-                            height: Fmt.validYield(amount) && amount > 0 ? 30 * amount / detail.peak : 0
-                            y: 51 - 30 * detail.segmentBefore(index, day.offset) / detail.peak - height
+                            height: Fmt.validYield(amount) && amount > 0 ? day.barHeight * amount / detail.peak : 0
+                            y: day.barBottom - day.barHeight * detail.segmentBefore(index, day.offset) / detail.peak - height
                             visible: height > 0
                             color: modelData.shade
                             Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
@@ -195,7 +198,7 @@ Rectangle {
                     }
                     Rectangle {
                         visible: day.point.value === 0
-                        x: (parent.width - day.barWidth)/2; y: 49; width: day.barWidth; height: 2; color: "#91a6b8"
+                        x: (parent.width - day.barWidth)/2; y: day.barBottom - 2; width: day.barWidth; height: 2; color: "#91a6b8"
                     }
                     Text {
                         visible: detail.period <= 14 || day.point.value === null || day.point.partial
@@ -209,7 +212,7 @@ Rectangle {
                     Text {
                         // Sparse labels in 14/30 day views; tapping each bar reveals its date.
                         visible: detail.period === 7 || day.offset === 0 || day.offset % (detail.period === 14 ? 3 : 6) === 0
-                        y: 55; width: detail.period === 30 ? 34 : parent.width; height: 15
+                        y: day.barBottom + (detail.showWatchdog ? 4 : 3); width: detail.period === 30 ? 34 : parent.width; height: 15
                         x: detail.period === 30 ? (day.offset === 0 ? parent.width - width : (parent.width-width)/2) : 0
                         text: detail.dateLabel(day.offset)
                         horizontalAlignment: Text.AlignHCenter
@@ -223,7 +226,7 @@ Rectangle {
         }
     }
     Rectangle {
-        x: 6; y: 192; width: 468; height: 43; radius: 7; color: "#192633"
+        x: 6; y: detail.showWatchdog ? 192 : 216; width: 468; height: detail.showWatchdog ? 43 : 50; radius: 7; color: "#192633"
         border.width: 1; border.color: "#293b4a"
         Text {
             x: 8; y: 3; width: 345; height: 13
@@ -269,16 +272,16 @@ Rectangle {
                 onClicked: detail.sourcePage = (detail.sourcePage+1) % detail.sourcePages }
         }
         Text {
-            x: 8; y: 34; width: 452; height: 9
+            x: 8; y: detail.showWatchdog ? 34 : 36; width: 452; height: detail.showWatchdog ? 9 : 11
             text: "– fehlt · * Teilsumme · Datum geschätzt (Reglertage) · nur DC-MPPTs"
-            font.pixelSize: 8; color: "#91a6b8"; elide: Text.ElideRight
+            font.pixelSize: detail.showWatchdog ? 8 : 9; color: "#91a6b8"; elide: Text.ElideRight
         }
     }
     }
     Rectangle {
         x: 6; y: 239; width: 468; height: 27; radius: 7
-        visible: detail.mpptUid === ""
-        color: "#192633"; border.color: detail.watchdog.accent
+        visible: detail.showWatchdog && detail.mpptUid === ""
+        color: "#192633"; border.color: detail.watchdog ? detail.watchdog.accent : "#91a6b8"
         CustomOverviewShield { x: 8; y: 6; width: 15; height: 15; accent: detail.watchdog.accent }
         Text { x: 29; y: 6; width: 162; height: 16; text: "SolarWatchdog"; color: "#e5edf5"; font.pixelSize: 11; font.bold: true }
         Text { x: 196; y: 6; width: 248; height: 15; horizontalAlignment: Text.AlignRight

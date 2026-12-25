@@ -1,3 +1,42 @@
+# CustomOverview v0.8.1 – optionaler SolarWatchdog
+
+- Ohne installiertes SolarWatchdog-Paket werden Schild und Statuszeile
+  vollständig ausgeblendet. Die PV-Kachel und der Ertragschart nutzen den
+  normalen Platz; der Tagesertrag unten bleibt.
+- Sobald SolarWatchdog installiert ist oder sein D-Bus-Dienst vorhanden
+  ist, wird der Status eingeblendet. Wenn der installierte Dienst nicht
+  erreichbar ist, zeigt die GUI Offline. Störungen behalten den farbigen
+  Rahmen. Bei Deinstallation werden die Anzeigen wieder ausgeblendet.
+- Der Installationsstatus wird nur lesend über PackageManager und Settings
+  geprüft (Paketname und InstalledVersion, nicht heruntergeladene Version).
+  Die Paketnummer wird dynamisch ermittelt. Bei kurzzeitigem Ausfall des
+  PackageManagers bleibt der letzte bestätigte Status im GUI-Prozess
+  erhalten. Falls nach einem GUI-Neustart weder PackageManager noch
+  SolarWatchdog einen Status liefern, bleibt die Anzeige bis zur nächsten
+  bestätigten Meldung ausgeblendet.
+- SolarWatchdog v0.1 und BatteryGuard werden nicht verändert. Keine
+  zusätzliche harte Paketabhängigkeit.
+
+Git-Update im bestehenden CustomOverview-Repository: Inhalt dieses Ordners
+übernehmen (bestehenden .git-Ordner behalten), danach:
+
+```sh
+git add .
+git update-index --chmod=+x setup
+git commit -m "v0.8.1 - SolarWatchdog nur bei Installation anzeigen"
+git tag -a v0.8.1 -m "CustomOverview v0.8.1"
+git push origin main
+git push origin v0.8.1
+```
+
+Danach CustomOverview im PackageManager herunterladen und installieren.
+Der Installationsstatus basiert auf den dokumentierten D-Bus-Pfaden von
+SetupHelper: https://github.com/kwindrem/SetupHelper/blob/main/PackageManager.py .
+Die reale QML-Ausführung auf Venus OS und die Statuswechsel müssen nach
+Installation geprüft werden. Der vorherige v0.8-Abschnitt ist Referenz.
+
+---
+
 # CustomOverview v0.8 – SolarWatchdog
 
 Neu: SolarWatchdog (separates optionales Paket) direkt in der PV-Kachel,

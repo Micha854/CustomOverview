@@ -6,6 +6,43 @@ Item {
     id: src
     visible: false; width: 0; height: 0
     readonly property string prefix: "com.victronenergy.solarwatchdog"
+    // Use the PackageManager's installed version, not its downloaded version.
+    // Preserve the last confirmed state while PackageManager restarts.
+    property bool packageInstalled: false
+    readonly property bool servicePresent: connected.valid
+    readonly property bool showWatchdog: packageInstalled || servicePresent
+    readonly property var packageCount: Fmt.number(pmCount)
+    function queuePackageCheck() { if (packageRefresh) packageRefresh.restart() }
+    function checkPackage() {
+        var rows = []
+        for (var i = 0; i < packageRows.count; i++) {
+            var row = packageRows.itemAt(i)
+            rows.push(row ? {name: row.pkgName, version: row.installedVersion} : null)
+        }
+        var state = Fmt.packageInstallState(rows, packageCount, "SolarWatchdog")
+        if (state !== null) packageInstalled = state
+    }
+    onPackageCountChanged: queuePackageCheck()
+    Component.onCompleted: queuePackageCheck()
+    Timer { id: packageRefresh; interval: 350; repeat: false; onTriggered: src.checkPackage() }
+    VBusItem { id: pmCount; bind: "com.victronenergy.settings/Settings/PackageManager/Count" }
+    Repeater {
+        id: packageRows
+        model: src.packageCount === null ? 0 : Math.max(0, Math.min(256, Math.floor(src.packageCount)))
+        delegate: Item {
+            id: pkg
+            readonly property string pkgName: Fmt.text(nameItem, "")
+            readonly property var installedVersion: versionItem.valid && typeof versionItem.value === "string" ?
+                versionItem.value : null
+            VBusItem { id: nameItem; bind: "com.victronenergy.settings/Settings/PackageManager/" + index + "/PackageName" }
+            VBusItem { id: versionItem; bind: pkg.pkgName === "SolarWatchdog" ?
+                "com.victronenergy.packageManager/Package/" + index + "/InstalledVersion" : "" }
+            onPkgNameChanged: src.queuePackageCheck()
+            onInstalledVersionChanged: src.queuePackageCheck()
+        }
+        onItemAdded: src.queuePackageCheck()
+        onItemRemoved: src.queuePackageCheck()
+    }
     property real nowEpoch: Date.now()/1000
     readonly property var lastEpoch: Fmt.number(lastEpochItem)
     readonly property bool online: Fmt.number(connected) === 1 && lastEpoch !== null &&

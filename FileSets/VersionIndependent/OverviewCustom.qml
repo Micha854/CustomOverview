@@ -9,7 +9,11 @@ OverviewPage {
 
     // HubData is the same context object used by the original overviews.
     property var sys: theSystem
-    CustomOverviewWatchdogSource { id: solarWd }
+    CustomOverviewWatchdogSource {
+        id: solarWd
+        onShowWatchdogChanged: if (!showWatchdog && (root.detailKind === "watchdog" ||
+            root.detailKind === "watchdogLogs")) root.dismissWatchdog()
+    }
     readonly property string guardPrefix: "com.victronenergy.batteryguard"
     readonly property bool guardOnline: Fmt.number(guardConnected) === 1
     readonly property var guardActive: Fmt.number(activeHold)
@@ -52,6 +56,7 @@ OverviewPage {
     property bool batteryFromStorage: false
     property bool watchdogFromSolar: false
     function openWatchdog(fromSolar) {
+        if (!solarWd.showWatchdog) return
         watchdogFromSolar = fromSolar
         detailKind = "watchdog"
     }
@@ -270,10 +275,10 @@ OverviewPage {
             CustomOverviewPower {
                 width: (parent.width - 12) / 3; height: parent.height
                 color: "#192633"; symbol: "solar"; caption: "PV-ERZEUGUNG"
-                watchdogVisible: true
+                watchdogVisible: solarWd.showWatchdog
                 watchdogText: solarWd.shortText
                 watchdogColor: solarWd.accent
-                border.color: solarWd.watchState === "WARN" || solarWd.watchState === "ERROR" ? solarWd.accent : "#293b4a"
+                border.color: solarWd.showWatchdog && (solarWd.watchState === "WARN" || solarWd.watchState === "ERROR") ? solarWd.accent : "#293b4a"
                 onWatchdogRequested: root.openWatchdog(false)
                 readingColor: Fmt.flowActive(root.pvPower) ? "#78c6a1" : "#91a6b8"
                 clickable: true

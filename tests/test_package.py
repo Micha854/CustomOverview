@@ -110,6 +110,14 @@ class PackageTests(unittest.TestCase):
         self.assertIn('onWatchdogRequested', overview)
         self.assertIn('/LastCheckEpoch', (ui / "CustomOverviewWatchdogSource.qml").read_text())
         self.assertIn('x: 9; y: 26;', (ui / "CustomOverviewBattery.qml").read_text())
+        source = (ui / "CustomOverviewWatchdogSource.qml").read_text()
+        self.assertIn("/Settings/PackageManager/Count", source)
+        self.assertIn("/InstalledVersion", source)
+        self.assertIn("packageInstalled || servicePresent", source)
+        self.assertIn("watchdogVisible: solarWd.showWatchdog", overview)
+        self.assertIn("visible: detail.showWatchdog && detail.mpptUid", solar)
+        self.assertIn("height: detail.showWatchdog ? 100 : 122", solar)
+        self.assertIn("height: detail.showWatchdog ? 43 : 50", solar)
 
     def test_read_only(self):
         for file in (FS / "VersionIndependent").glob("*"):

@@ -258,3 +258,27 @@ function mpptState(n) {
     var states = {0:"Aus",2:"Fehler",3:"Bulk",4:"Absorption",5:"Float",6:"Storage",7:"Ausgleichsladung",252:"Extern geregelt"}
     return n === null ? "Status unbekannt" : states[n] || "Status " + n
 }
+
+// PackageManager's installed version is separate from the downloaded version.
+// null = status not yet known (e.g. PackageManager restarting).
+function packageInstallState(rows, count, target) {
+    if (typeof count !== "number" || count < 0 || count % 1 !== 0 || rows.length !== count)
+        return null
+    var match = null
+    for (var i = 0; i < rows.length; i++) {
+        if (!rows[i] || typeof rows[i].name !== "string" || !rows[i].name.trim())
+            return null
+        if (rows[i].name === target) {
+            if (match !== null) return null
+            match = rows[i]
+        }
+    }
+    if (match === null) return false
+    if (typeof match.version !== "string") return null
+    var value = match.version.trim()
+    if (/^v?[0-9]+(?:\.[0-9]+)+(?:[~+.-][0-9A-Za-z.+~-]+)?$/i.test(value))
+        return true
+    if (/^(?:|-|–|none|not installed|not-installed)$/i.test(value))
+        return false
+    return null
+}
